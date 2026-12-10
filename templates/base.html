@@ -24,6 +24,7 @@
       <a href="{% url 'appeal_list' %}">Апелляции{% if open_appeals_count %} <span class="badge">{{ open_appeals_count }}</span>{% endif %}</a>
     {% else %}
       <a href="{% url 'student_home' %}">Мои задания</a>
+      <a href="{% url 'class_statistics' %}">Статистика класса</a>
     {% endif %}
   </nav>
   <div class="user">
@@ -40,6 +41,10 @@
   {% endif %}
   {% block content %}{% endblock %}
 </main>
+<footer class="container site-footer noprint">
+  <a href="{% url 'about' %}">О сайте</a>
+  <a href="{% url 'policy' %}">Политика сайта</a>
+</footer>
 <script src="{% static 'js/site.js' %}"></script>
 {% block scripts %}{% endblock %}
 </body>

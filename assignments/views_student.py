@@ -3,10 +3,13 @@ import re
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from accounts.views import update_nickname
 
 from .logic import _items_qs, answer_form, clean_answer, grade_submission, item_view
 from .models import Answer, Appeal, Assignment, Submission
@@ -76,6 +79,37 @@ def _get_assignment(request, pk):
     if not a.is_open():
         raise Http404("Задание ещё не открыто")
     return a
+
+
+@login_required
+@require_POST
+def student_nickname(request):
+    update_nickname(request, _student(request))
+    return redirect("class_statistics")
+
+
+@login_required
+def class_statistics(request):
+    student = _student(request)
+    now = timezone.now()
+    assignments = list(student.group.assignments.filter(is_published=True).filter(
+        Q(opens_at__isnull=True) | Q(opens_at__lte=now)).order_by("created_at", "pk"))
+    by_id = {a.pk: a for a in assignments}
+    scores = {}
+    submissions = Submission.objects.filter(
+        assignment_id__in=by_id, student__student__group_id=student.group_id,
+        status=Submission.SUBMITTED, score__isnull=False,
+    ).order_by().values_list("student_id", "assignment_id", "score", "released")
+    for user_id, assignment_id, score, released in submissions:
+        if by_id[assignment_id].class_results_visible(now) or (user_id == student.user_id and released):
+            scores[user_id, assignment_id] = score
+    rows = []
+    for user_id, nickname in student.group.students.order_by("nickname").values_list("user_id", "nickname"):
+        cells = [scores.get((user_id, a.pk)) for a in assignments]
+        rows.append({"nickname": nickname, "own": user_id == student.user_id, "cells": cells,
+                     "total": sum(score for score in cells if score is not None)})
+    return render(request, "student/class_statistics.html", {
+        "student": student, "assignments": assignments, "rows": rows})
 
 
 @login_required

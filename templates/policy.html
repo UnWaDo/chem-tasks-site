@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Политика сайта{% endblock %}
+{% block content %}
+<article class="card site-info">
+  <h1>Политика сайта и обработка данных</h1>
+  {{ info.policy|linebreaks }}
+  <h2>Контакты для обращений</h2>
+  {% include "_contacts.html" %}
+</article>
+{% endblock %}

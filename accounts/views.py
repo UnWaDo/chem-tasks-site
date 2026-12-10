@@ -3,13 +3,43 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .models import Student, StudentGroup
+from .models import SiteInfo, Student, StudentGroup
 from .utils import create_students, is_teacher, reset_passwords
 
 teacher_required = user_passes_test(is_teacher, login_url="login")
+
+
+def site_page(request, template):
+    info = SiteInfo.objects.filter(pk=1).first() or SiteInfo()
+    return render(request, template, {"info": info})
+
+
+def update_nickname(request, student, *, teacher=False):
+    try:
+        nickname = Student._meta.get_field("nickname").clean(request.POST.get("nickname", "").strip(), student)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return
+    students = Student.objects.filter(pk=student.pk)
+    changes = {"nickname": nickname}
+    if teacher:
+        changes["nickname_locked"] = "nickname_locked" in request.POST
+    else:
+        students = students.filter(nickname_locked=False)
+    try:
+        with transaction.atomic():
+            updated = students.update(**changes)
+    except IntegrityError:
+        messages.error(request, "Такой псевдоним уже есть в классе.")
+        return
+    if updated:
+        messages.success(request, "Настройки псевдонима сохранены.")
+    else:
+        messages.error(request, "Смену псевдонима ограничил учитель.")
 
 
 @login_required
@@ -125,9 +155,17 @@ def student_action(request, pk):
         messages.success(request, f"{st.full_name}: вход {'разрешён' if st.user.is_active else 'заблокирован'}.")
     elif action == "move":
         target = get_object_or_404(StudentGroup, pk=request.POST.get("group"))
+        previous_group_id = st.group_id
         st.group = target
-        st.save(update_fields=["group"])
+        try:
+            with transaction.atomic():
+                st.save(update_fields=["group"])
+        except IntegrityError:
+            messages.error(request, "В новом классе уже есть такой псевдоним. Смените его перед переводом.")
+            return redirect("group_detail", previous_group_id)
         messages.success(request, f"{st.full_name}: перевод в «{target.name}» выполнен.")
+    elif action == "nickname":
+        update_nickname(request, st, teacher=True)
     elif action == "set_password":
         password = request.POST.get("password", "")
         try:

@@ -14,11 +14,17 @@
     {% for st in students %}
     <tr class="{% if not st.user.is_active %}inactive{% endif %}">
       <td><input type="checkbox" name="student" value="{{ st.pk }}" form="bulk"></td>
-      <td>{{ st.full_name }}{% if not st.user.is_active %} <span class="tag">вход закрыт</span>{% endif %}</td>
+      <td>{{ st.full_name }}{% if not st.user.is_active %} <span class="tag">вход закрыт</span>{% endif %}
+        <div class="muted small nickname">Псевдоним · {{ st.nickname }}{% if st.nickname_locked %} (закреплён){% endif %}</div></td>
       <td class="mono">{{ st.user.username }}</td>
       <td class="nowrap">
         <details class="menu"><summary>⋯</summary>
           <div class="menu-body">
+            <form method="post" action="{% url 'student_action' st.pk %}">{% csrf_token %}
+              <label>Псевдоним <input name="nickname" value="{{ st.nickname }}" maxlength="32" required></label>
+              <label class="check"><input type="checkbox" name="nickname_locked"{% if st.nickname_locked %} checked{% endif %}> Запретить смену псевдонима</label>
+              <button name="action" value="nickname" class="btn small">Сохранить псевдоним</button>
+            </form>
             <form method="post" action="{% url 'student_action' st.pk %}">{% csrf_token %}
               <button name="action" value="reset" class="link">Сгенерировать новый пароль</button><br>
               <button name="action" value="toggle" class="link">{% if st.user.is_active %}Закрыть вход{% else %}Открыть вход{% endif %}</button><br>

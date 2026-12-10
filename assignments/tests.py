@@ -1,11 +1,11 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import StudentGroup
+from accounts.models import SiteInfo, StudentGroup
 from accounts.utils import create_students
 from reactions.models import Reaction, Tag
 
@@ -38,6 +38,98 @@ class FlowTests(TestCase):
         self.client.logout()
         ok = self.client.login(username=self.creds[0]["login"], password=self.creds[0]["password"])
         self.assertTrue(ok)
+
+    def test_public_site_information(self):
+        visitor = Client()
+        self.assertContains(visitor.get(reverse("login")), reverse("about"))
+        about = visitor.get(reverse("about"))
+        self.assertContains(about, "Мезенцев Игорь Александрович")
+        self.assertContains(about, "mailto:mezentsev.igor@gmail.com")
+        self.assertContains(about, "https://t.me/unwado")
+        self.assertContains(about, reverse("policy"))
+        self.assertContains(visitor.get(reverse("policy")), "хранятся до ручного удаления")
+        info = SiteInfo.objects.get()
+        self.teacher.is_superuser = True
+        self.teacher.save(update_fields=["is_superuser"])
+        self.client.post(reverse("admin:accounts_siteinfo_change", args=[info.pk]), {
+            "about": "Описание <пример>", "operator": "Ответственный", "email": "chem@example.org",
+            "contact_url": "", "policy": "Обновлённая политика", "_save": "1",
+        })
+        self.assertContains(visitor.get(reverse("about")), "Описание &lt;пример&gt;")
+        policy = visitor.get(reverse("policy"))
+        self.assertContains(policy, "Обновлённая политика")
+        self.assertContains(policy, "mailto:chem@example.org")
+
+    def test_nickname_controls(self):
+        st, peer, _ = list(self.group.students.order_by("pk"))
+        self.assertNotEqual(st.nickname, peer.nickname)
+        student = self.student_client()
+        rename = reverse("student_nickname")
+        moderate = reverse("student_action", args=[st.pk])
+        student.post(rename, {"nickname": " Аргон ", "student": peer.pk, "nickname_locked": "on"})
+        st.refresh_from_db()
+        self.assertEqual(st.nickname, "Аргон")
+        self.assertFalse(st.nickname_locked)
+        for invalid in [" ", "я" * 33, peer.nickname.lower(), "<тег>"]:
+            student.post(rename, {"nickname": invalid})
+            st.refresh_from_db()
+            self.assertEqual(st.nickname, "Аргон")
+        self.assertContains(self.client.get(reverse("group_detail", args=[self.group.pk])), st.nickname)
+        self.client.post(moderate, {"action": "nickname", "nickname": "Кварц", "nickname_locked": "on"})
+        student.post(moderate, {"action": "nickname", "nickname": "Обход"})
+        student.post(rename, {"nickname": "Обход"})
+        st.refresh_from_db()
+        self.assertTrue(st.nickname_locked)
+        self.assertEqual(st.nickname, "Кварц")
+        self.assertNotContains(student.get(reverse("class_statistics")), 'name="nickname"')
+        self.client.post(moderate, {"action": "nickname", "nickname": "Кварц"})
+        student.post(rename, {"nickname": "Неон"})
+        st.refresh_from_db()
+        self.assertEqual(st.nickname, "Неон")
+
+    def test_statistics_scope_release_and_totals(self):
+        own, peer, unused = list(self.group.students.order_by("pk"))
+        other = StudentGroup.objects.create(name="10Б")
+        create_students(other, ["Из другого класса"])
+        stranger = other.students.get()
+        future = timezone.now() + timedelta(days=1)
+
+        def assignment(title, group, **options):
+            a = Assignment.objects.create(title=title, is_published=options.pop("published", True), **options)
+            a.groups.add(group)
+            return a
+
+        visible = assignment("Оксиды", self.group)
+        manual = assignment("Соли", self.group, results_mode=Assignment.RESULTS_MANUAL)
+        dated = assignment("Ионы", self.group, results_mode=Assignment.RESULTS_DATE, results_date=future)
+        excluded = [assignment("Чужое задание", other), assignment("Будущее задание", self.group, opens_at=future),
+                    assignment("Скрытое задание", self.group, published=False)]
+        for a, st, points, released in [
+            (visible, own, 0, False), (visible, peer, 2.5, False), (visible, stranger, 42, False),
+            (manual, peer, 8, True), (manual, own, 3, True), (dated, peer, 9, False),
+        ]:
+            Submission.objects.create(assignment=a, student_id=st.user_id, status=Submission.SUBMITTED,
+                                      score=points, released=released)
+        Submission.objects.create(assignment=visible, student_id=unused.user_id, score=13)
+        student = self.student_client()
+        url = reverse("class_statistics")
+        page = student.get(url)
+        self.assertEqual(len(page.context["assignments"]), 3)
+        rows = {r["nickname"]: r for r in page.context["rows"]}
+        self.assertEqual(rows[own.nickname]["cells"], [0, 3, None])
+        self.assertEqual(rows[peer.nickname]["cells"], [2.5, None, None])
+        self.assertEqual(rows[peer.nickname]["total"], 2.5)
+        self.assertEqual(rows[unused.nickname]["cells"], [None, None, None])
+        for value in [peer.full_name, peer.user.username, stranger.nickname, *(a.title for a in excluded)]:
+            self.assertNotContains(page, value)
+        self.assertContains(page, "2,5")
+        manual.results_released = True
+        manual.save()
+        dated.results_date = timezone.now()
+        dated.save()
+        rows = student.get(url).context["rows"]
+        self.assertEqual(next(r["total"] for r in rows if r["nickname"] == peer.nickname), 19.5)
+        self.assertRedirects(Client().get(url), reverse("login") + "?next=" + url)
 
     def test_credentials_shown_once(self):
         r = self.client.post(reverse("group_detail", args=[self.group.pk]), {"names": "Сидоров Пётр", "prefix": ""}, follow=True)

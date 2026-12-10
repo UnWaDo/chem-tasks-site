@@ -9,6 +9,8 @@ from reactions import views as rv
 
 urlpatterns = [
     path("", acc.home, name="home"),
+    path("about/", acc.site_page, {"template": "about.html"}, name="about"),
+    path("policy/", acc.site_page, {"template": "policy.html"}, name="policy"),
     path("login/", auth_views.LoginView.as_view(redirect_authenticated_user=True), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("admin/", admin.site.urls),
@@ -50,6 +52,8 @@ urlpatterns = [
 
     # ученик
     path("s/", sv.student_home, name="student_home"),
+    path("s/class/", sv.class_statistics, name="class_statistics"),
+    path("s/nickname/", sv.student_nickname, name="student_nickname"),
     path("s/a/<int:pk>/", sv.assignment_view, name="student_assignment"),
     path("s/a/<int:pk>/appeal/", sv.appeal_create, name="appeal_create"),
 ]

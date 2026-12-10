@@ -65,6 +65,13 @@ class Assignment(models.Model):
         now = now or timezone.now()
         return self.due_at is not None and now > self.due_at
 
+    def class_results_visible(self, now=None):
+        if self.results_mode == self.RESULTS_IMMEDIATE:
+            return True
+        if self.results_mode == self.RESULTS_DATE:
+            return self.results_date is not None and self.results_date <= (now or timezone.now())
+        return self.results_released
+
     @property
     def max_score(self) -> int:
         return self.items.count()
@@ -139,13 +146,7 @@ class Submission(models.Model):
     def results_visible(self, now=None) -> bool:
         if not self.is_submitted or self.score is None:
             return False
-        a = self.assignment
-        now = now or timezone.now()
-        if a.results_mode == Assignment.RESULTS_IMMEDIATE:
-            return True
-        if a.results_mode == Assignment.RESULTS_DATE:
-            return a.results_date is not None and now >= a.results_date or self.released
-        return a.results_released or self.released
+        return self.released or self.assignment.class_results_visible(now)
 
 
 class Answer(models.Model):
