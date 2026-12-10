@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Эскизы логотипа · Химия: задания</title>
+  <style>
+:root {
+  color-scheme: light dark;
+  --paper: #f8f8f4; --card: #fff; --text: #202b35; --muted: #525f68;
+  --line: #cdd1ce; --accent: #23499e; --sample: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #15191d; --card: #20262a; --text: #eef1ed; --muted: #bcc7ca;
+    --line: #454d50; --accent: #a7c7ff; --sample: #edf0ed; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { width: min(1120px, 92%); margin: 0 auto; padding: 28px 0 64px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  padding-bottom: 12px; border-bottom: 1px solid var(--text); }
+.brand { font-weight: 700; }
+.count, .mini { font: .78rem/1.4 ui-monospace, Consolas, monospace; color: var(--muted); }
+h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+.intro { display: flex; align-items: end; justify-content: space-between; gap: 2rem; margin: 34px 0 28px; }
+h1 { margin: 0; font-size: clamp(2.7rem, 6vw, 5.2rem); line-height: 1.03; letter-spacing: -.055em; }
+.intro p { width: min(345px, 40%); margin: 0 0 .22em; color: var(--muted); }
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+article { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.stage { display: grid; place-items: center; padding: 18px; background: var(--field); }
+.stage svg { display: block; width: clamp(126px, 14vw, 166px); height: auto; }
+.info { padding: 16px 21px; }
+.heading, .samples, .mini, .wordmark { display: flex; align-items: center; }
+.heading, .samples { justify-content: space-between; gap: .75rem; }
+h2 { font-size: 1.85rem; line-height: 1.2; margin: 0; letter-spacing: -.035em; }
+.info p { margin: .4rem 0 0; color: var(--muted); font-size: .92rem; }
+.download { color: var(--accent); font-size: .85rem; font-weight: 650; text-underline-offset: .25em; padding: 7px 0; }
+.download:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.samples { border-top: 1px solid var(--line); padding: 10px 21px; margin-top: auto; background: var(--sample); color: #1d2330; }
+article { display: flex; flex-direction: column; }
+.wordmark { gap: 6px; font-weight: 700; }
+.mini { gap: 8px; color: #515e67; }
+.section-title { margin: 28px 0 14px; }
+details { margin-top: 24px; }
+summary { width: fit-content; padding: 6px 0; cursor: pointer; color: var(--accent); }
+details[open] summary { margin-bottom: 12px; }
+@media (min-width: 1080px) {
+  .gallery.inks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .intro { display: block; margin: 26px 0 20px; }
+  .intro p { width: auto; max-width: 34em; margin: 12px 0 0; }
+  .gallery { grid-template-columns: 1fr; gap: 18px; }
+}
+  </style>
+</head>
+<body>
+<main>
+  <header><span class="brand">Химия: задания</span><span class="count">7 вариантов</span></header>
+  <div class="intro">
+    <h1>Реторта на треноге</h1>
+    <p>Реторта служит головой, две короткие ножки треноги — руками, а длинная средняя — туловищем.</p>
+  </div>
+  <section class="gallery helpers" aria-label="Два варианта Лаборанта">
+    <article style="--field: #dceee4">
+      <div class="stage">
+        <svg id="retort-character" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Лаборант">
+          <g transform="translate(4 -1)" stroke="#223b36" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m37 69-9 12-10-4 M64 69l8 13 10-4 M50 72q-1 14 0 29" fill="none" stroke-width="6.5"/>
+        <path d="M30 46C30 32 39 21 53 21C68 21 84 37 105 48L102 54C88 48 77 42 72 41C68 40 70 44 70 47C70 59 62 68 50 68C38 68 30 59 30 46Z" fill="#f2bc64" stroke-width="4"/>
+        <path d="M38 37q3-6 10-8" fill="none" stroke="#fff1cd" stroke-width="4"/>
+        <path d="M44 43v3m12-3v3" fill="none" stroke-width="4.6"/>
+        <path d="M46 52q4 4 8 0" fill="none" stroke-width="2.6"/>
+        <path d="M32 66Q50 76 68 66" fill="none" stroke-width="5"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Лаборант</h2><a class="download" data-logo="retort-character" download="retort-character.svg" aria-label="Скачать SVG «Лаборант»" hidden>Скачать SVG</a></div>
+        <p>Пара глаз и чуть согнутые боковые ножки придают треноге позу человечка.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-character"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-character"/></svg>16 px</span>
+      </div>
+    </article>
+    <article style="--field: #dceee4">
+      <div class="stage">
+        <svg id="retort-character-perpendicular" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Лаборант ⊥">
+          <g transform="translate(4 -1)" stroke="#223b36" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m37 69-9 12-10-4 M64 69l8 13 10-4 M50 72V101 M39 101H61" fill="none" stroke-width="6.5"/>
+        <path d="M30 46C30 32 39 21 53 21C68 21 84 37 105 48L102 54C88 48 77 42 72 41C68 40 70 44 70 47C70 59 62 68 50 68C38 68 30 59 30 46Z" fill="#f2bc64" stroke-width="4"/>
+        <path d="M38 37q3-6 10-8" fill="none" stroke="#fff1cd" stroke-width="4"/>
+        <path d="M44 43v3m12-3v3" fill="none" stroke-width="4.6"/>
+        <path d="M46 52q4 4 8 0" fill="none" stroke-width="2.6"/>
+        <path d="M32 66Q50 76 68 66" fill="none" stroke-width="5"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Лаборант ⊥</h2><a class="download" data-logo="retort-character-perpendicular" download="retort-character-perpendicular.svg" aria-label="Скачать SVG «Лаборант ⊥»" hidden>Скачать SVG</a></div>
+        <p>Поперечина у основания средней ножки образует знак перпендикуляра.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-character-perpendicular"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-character-perpendicular"/></svg>16 px</span>
+      </div>
+    </article>
+  </section>
+  <h2 class="section-title" id="ink-heading">Жидкость в «Оттиске»</h2>
+  <section class="gallery inks" aria-labelledby="ink-heading">
+    <article style="--field: #e5e3fc">
+      <div class="stage">
+        <svg id="retort-ink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Оттиск · ровный уровень">
+          <g fill="#173f99">
+        <path fill-rule="evenodd" d="M23 45C23 31 33 20 47 20C64 20 84 37 107 49L103 56C85 49 75 43 69 41C66 40 67 43 67 45A22 22 0 0 1 23 45ZM30 45H60A15 15 0 0 1 30 45Z"/>
+        <path d="M28 65q18 9 37 0l3 7-5 3 12 13-7 6-14-19h-3v36h-9V75h-3L26 94l-7-5 13-16-6-2Z"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Оттиск · ровный уровень</h2><a class="download" data-logo="retort-ink" download="retort-ink.svg" aria-label="Скачать SVG «Оттиск · ровный уровень»" hidden>Скачать SVG</a></div>
+        <p>Спокойная горизонталь делит круглую полость пополам.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink"/></svg>16 px</span>
+      </div>
+    </article>
+    <article style="--field: #e5e3fc">
+      <div class="stage">
+        <svg id="retort-ink-wave" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Оттиск · волна">
+          <g fill="#173f99">
+        <path fill-rule="evenodd" d="M23 45C23 31 33 20 47 20C64 20 84 37 107 49L103 56C85 49 75 43 69 41C66 40 67 43 67 45A22 22 0 0 1 23 45ZM30 45C36 35 42 39 47 45S56 50 60 45A15 15 0 0 1 30 45Z"/>
+        <path d="M28 65q18 9 37 0l3 7-5 3 12 13-7 6-14-19h-3v36h-9V75h-3L26 94l-7-5 13-16-6-2Z"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Оттиск · волна</h2><a class="download" data-logo="retort-ink-wave" download="retort-ink-wave.svg" aria-label="Скачать SVG «Оттиск · волна»" hidden>Скачать SVG</a></div>
+        <p>Гребень слева и впадина справа придают жидкости движение.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink-wave"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink-wave"/></svg>16 px</span>
+      </div>
+    </article>
+    <article style="--field: #e5e3fc">
+      <div class="stage">
+        <svg id="retort-ink-tilt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Оттиск · наклон">
+          <g fill="#173f99">
+        <path fill-rule="evenodd" d="M23 45C23 31 33 20 47 20C64 20 84 37 107 49L103 56C85 49 75 43 69 41C66 40 67 43 67 45A22 22 0 0 1 23 45ZM32.01 52.5Q44 48 57.99 37.5A15 15 0 0 1 32.01 52.5Z"/>
+        <path d="M28 65q18 9 37 0l3 7-5 3 12 13-7 6-14-19h-3v36h-9V75h-3L26 94l-7-5 13-16-6-2Z"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Оттиск · наклон</h2><a class="download" data-logo="retort-ink-tilt" download="retort-ink-tilt.svg" aria-label="Скачать SVG «Оттиск · наклон»" hidden>Скачать SVG</a></div>
+        <p>Жидкость поднимается к отводу. Нижняя дуга повторяет дно реторты.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink-tilt"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-ink-tilt"/></svg>16 px</span>
+      </div>
+    </article>
+  </section>
+  <details><summary>Ещё два эскиза</summary>
+    <div class="gallery">
+    <article style="--field: #e4edfc">
+      <div class="stage">
+        <svg id="retort-glass" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Стекло">
+          <g stroke="#23499e" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M37 69 26 89 M65 69 77 89 M51 73v37" fill="none" stroke-width="5"/>
+        <path d="M28 48C28 33 36 22 50 22C66 22 84 38 104 48L101 53C88 48 74 41 69 40C64 39 66 45 66 48C66 60 59 68 47 68C35 68 28 60 28 48Z" fill="#fafcff" stroke-width="3.6"/>
+        <path d="M31 49c7 3 12-3 19-1 5 1 9 2 15-1 1 10-5 17-15 18-10 0-17-5-19-16Z" fill="#73b9ee" stroke="none"/>
+        <path d="M35 42q2-6 7-9 M100 47l-2 4" fill="none" stroke-width="2.8"/>
+        <path d="M32 65q18 11 37 0" fill="none" stroke-width="4.8"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Стекло</h2><a class="download" data-logo="retort-glass" download="retort-glass.svg" aria-label="Скачать SVG «Стекло»" hidden>Скачать SVG</a></div>
+        <p>Тонкий кобальтовый контур и волна раствора в прозрачной реторте.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-glass"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-glass"/></svg>16 px</span>
+      </div>
+    </article>
+    <article style="--field: #f3e7d0">
+      <div class="stage">
+        <svg id="retort-engraving" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Реторта на треноге — Гравюра">
+          <g fill="none" stroke="#603c2b" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m40 72-11 17-4 1m35-18 10 17 4 1m-25-16-1 34 4 1" stroke-width="3.8"/>
+        <ellipse cx="49" cy="69" rx="20" ry="5" fill="#f8edd9" stroke-width="2.6"/>
+        <path d="M29 48C29 32 37 21 51 21C67 21 88 42 106 52L104 56C89 49 74 40 68 39C62 38 65 45 65 48C66 60 60 69 47 69C35 69 28 61 29 48Z" fill="#fff5df" stroke-width="3"/>
+        <path d="M33 49c8 2 15-3 22-2l8 2 M34 53l2 5m2-6 4 10m0-11 5 12m0-13 5 12m0-13 5 10m0-10 3 6 M35 42q3-6 9-10 M52 25c7 0 14 5 21 10 M100 50l-1 2" stroke-width="1.7"/>
+      </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="heading"><h2>Гравюра</h2><a class="download" data-logo="retort-engraving" download="retort-engraving.svg" aria-label="Скачать SVG «Гравюра»" hidden>Скачать SVG</a></div>
+        <p>Длинный изогнутый отвод, штрихи на стекле и овальное кольцо треноги напоминают рисунок из учебника.</p>
+      </div>
+      <div class="samples">
+        <span class="wordmark"><svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-engraving"/></svg>Химия: задания</span>
+        <span class="mini"><svg width="16" height="16" viewBox="0 0 120 120" aria-hidden="true"><use width="120" height="120" href="#retort-engraving"/></svg>16 px</span>
+      </div>
+    </article>
+    </div>
+  </details>
+</main>
+<script>
+  for (const link of document.querySelectorAll(".download")) {
+    const svg = document.getElementById(link.dataset.logo);
+    const source = new XMLSerializer().serializeToString(svg);
+    link.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+    link.hidden = false;
+  }
+</script>
+</body>
+</html>

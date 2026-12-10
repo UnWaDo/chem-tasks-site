@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <title>Лаборант на треноге</title>
+  <rect x="1.5" y="1.5" width="117" height="117" rx="23" fill="#dceee4" stroke="#719786" stroke-width="3"/>
+  <g transform="translate(4 -1)" stroke="#223b36" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m37 69-9 12-10-4 M64 69l8 13 10-4 M50 72V101 M39 101H61" fill="none" stroke-width="6.5"/>
+    <path d="M30 46C30 32 39 21 53 21C68 21 84 37 105 48L102 54C88 48 77 42 72 41C68 40 70 44 70 47C70 59 62 68 50 68C38 68 30 59 30 46Z" fill="#f2bc64" stroke-width="4"/>
+    <path d="M38 37q3-6 10-8" fill="none" stroke="#fff1cd" stroke-width="4"/>
+    <path d="M44 43v3m12-3v3" fill="none" stroke-width="4.6"/>
+    <path d="M46 52q4 4 8 0" fill="none" stroke-width="2.6"/>
+    <path d="M32 66Q50 76 68 66" fill="none" stroke-width="5"/>
+  </g>
+</svg>

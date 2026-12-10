@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Задания по химии{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="{% static 'laborant.svg' %}">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="{% url 'home' %}">⚗ Химия: задания</a>
+  <a class="brand" href="{% url 'home' %}">
+    <img src="{% static 'laborant.svg' %}" width="36" height="36" alt="">
+    Химия: задания
+  </a>
   {% if user.is_authenticated %}
   <nav>
     {% if user.is_staff %}
