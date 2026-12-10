@@ -16,6 +16,19 @@ class FormulaTests(unittest.TestCase):
         self.assertEqual(parse_formula("Co").atoms, {"Co": 1})
         self.assertEqual(parse_formula("CO").atoms, {"C": 1, "O": 1})
 
+    def test_isotopes(self):
+        heavy = parse_formula("CuSO4.5{2H}2O")
+        self.assertEqual(heavy.atoms, {"Cu": 1, "S": 1, "O": 9, "{2H}": 10})
+        self.assertEqual(heavy.text, parse_formula("CuSO4·5D2O").text)
+        self.assertEqual(parse_formula("H{2H}{3H}").atoms, {"H": 1, "{2H}": 1, "{3H}": 1})
+        self.assertEqual(parse_formula("DTiT").atoms, {"{2H}": 1, "Ti": 1, "{3H}": 1})
+        self.assertEqual(parse_formula("{13C}2+").html(), "<sup>13</sup>C<sup>2+</sup>")
+        self.assertEqual(parse_formula("({13C}{2H}2)3").atoms, {"{13C}": 3, "{2H}": 6})
+        self.assertEqual(parse_formula("{2H}2^+").html(), "<sup>2</sup>H<sub>2</sub><sup>+</sup>")
+        for invalid in ("{0H}", "{02H}", "{2Xx}", "{H2}", "{2H", "{2D}"):
+            with self.assertRaises(FormulaError, msg=invalid):
+                parse_formula(invalid)
+
     def test_charges(self):
         cases = {
             "SO4^2-": ("SO4^2-", -2), "SO4{2-}": ("SO4^2-", -2), "SO4^{2-}": ("SO4^2-", -2),
@@ -81,6 +94,19 @@ class EquationTests(unittest.TestCase):
         self.assertIn([2, 5, 3, 1, 2, 5, 8], a.options + [[2, 5, 3, 1, 2, 5, 8]])
         self.assertTrue(parse_equation("Na + Cl2 = KCl").analyze().impossible)
 
+    def test_isotope_balance(self):
+        exchange = parse_equation("H2 + {2H}2 ⇄ H{2H}")
+        self.assertEqual(exchange.analyze().options, [[1, 1, 2]])
+        self.assertEqual(exchange.to_text(), "H2 + {2H}2 ⇄ H{2H}")
+        self.assertEqual(exchange.signature(), parse_equation("H2 + D2 ⇄ HD").signature())
+        self.assertTrue(parse_equation("NH3 + T2 ⇄ NH2{3H} + H{3H}").analyze().balanced)
+        for products in ("{2H}2", "H2"):
+            self.assertTrue(parse_equation("{3H}2 → " + products).analyze().impossible)
+        eq = parse_equation("({2H}){3H} → ({2H}){3H}")
+        self.assertEqual(eq.above, "")
+        self.assertEqual(eq.right[0].formula.atoms, {"{2H}": 1, "{3H}": 1})
+        self.assertEqual(markup_html("в {2H}2O"), "в <sup>2</sup>H<sub>2</sub>O")
+
     def test_signature(self):
         a = parse_equation("NaOH + HCl = NaCl + H2O").signature()
         b = parse_equation("HCl + NaOH → H2O + NaCl").signature()
@@ -136,6 +162,13 @@ class GradingTests(unittest.TestCase):
         self.assertEqual(g.verdict, "wrong")
         g = grade({"L": [], "R": []}, self.ref)
         self.assertEqual(g.verdict, "empty")
+
+    def test_isotope_answers(self):
+        ref = [({"H2": 1, "D2": 1}, {"HD": 2})]
+        answer = {"L": [{"f": "H2"}, {"f": "{2H}2"}], "R": [{"c": "2", "f": "H{2H}"}]}
+        self.assertEqual(grade(answer, ref).verdict, "correct")
+        answer["R"][0]["f"] = "H{3H}"
+        self.assertEqual(grade(answer, ref).verdict, "wrong")
 
     def test_water(self):
         ref = [({"NaOH": 1, "HCl": 1}, {"NaCl": 1, "H2O": 1})]

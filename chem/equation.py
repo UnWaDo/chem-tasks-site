@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 
 from .balance import balance_options, imbalance, reduce_coefs
-from .formula import Formula, FormulaError, formula_html, parse_formula
+from .formula import ISOTOPE, Formula, FormulaError, formula_html, isotope_notation, parse_formula
 
 
 class EquationError(ValueError):
@@ -154,7 +154,7 @@ def equation_text(left, right, above="", below="", reversible=False) -> str:
     def side(items):
         out = []
         for coef, formula, note, mark in items:
-            s = ("" if coef in (None, 1) else str(coef)) + formula + (mark or "")
+            s = ("" if coef in (None, 1) else str(coef)) + isotope_notation(formula) + (mark or "")
             if note:
                 s += f"({note})"
             out.append(s)
@@ -240,7 +240,7 @@ def _parse_conditions(rest: str) -> tuple[list[str], list[str], str]:
         elif ch == "(":
             end = _match_close(rest, i)
             nxt = rest[end + 1] if end + 1 < len(rest) else ""
-            if nxt and (nxt.isalnum() or nxt in "([·*.") and not _is_note(rest[i + 1:end]):
+            if nxt and (nxt.isalnum() or nxt in "([{·*.") and not _is_note(rest[i + 1:end]):
                 break  # это формула вида (NH4)2SO4
             above.append(rest[i + 1:end].strip())
             i = end + 1
@@ -274,7 +274,7 @@ def _is_note(content: str) -> bool:
     c = content.strip()
     if not c:
         return True
-    if not (c[0].isupper() or c[0] in "(["):
+    if not (c[0].isupper() or c[0] in "([{"):
         return True
     try:
         parse_formula(c)
@@ -371,6 +371,10 @@ def markup_html(text: str, auto_sub: bool = True) -> str:
     i = 0
     while i < len(text):
         ch = text[i]
+        if ch == "{" and (isotope := ISOTOPE.match(text, i)):
+            out.append(f"<sup>{isotope[1]}</sup>{isotope[2]}")
+            i, prev = isotope.end(), isotope[2][-1]
+            continue
         if ch in "_^" and i + 1 < len(text):
             tag = "sub" if ch == "_" else "sup"
             if text[i + 1] == "(":

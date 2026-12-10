@@ -36,15 +36,26 @@
 // Отображение формулы с индексами (упрощённая копия chem/formula.py для предпросмотра).
 window.formulaHtml = function (raw) {
   var s = (raw || "").replace(/\s+/g, "").replace(/[*•∙⋅]/g, "·");
+  s = s.replace(/[DT](?![a-z])/g, function (symbol) { return symbol === "D" ? "{2H}" : "{3H}"; });
   var charge = "";
   var m = s.match(/\^\{?([0-9]*[+-])\}?$/) || s.match(/\{([0-9]*[+-])\}$/);
   if (m) { charge = m[1]; s = s.slice(0, m.index); }
+  else if ((m = s.match(/^(\{[1-9][0-9]*[A-Z][a-z]?\})([0-9]+)([+-])$/))) {
+    s = m[1]; charge = (m[2] === "1" ? "" : m[2]) + m[3];
+  }
   else if ((m = s.match(/[+-]$/))) { charge = m[0]; s = s.slice(0, -1); }
   var out = "", sub = false, digits = "";
   function esc(c) { return c.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function flush() { if (digits) { out += sub ? "<sub>" + digits + "</sub>" : digits; digits = ""; } }
   for (var i = 0; i < s.length; i++) {
     var ch = s[i];
+    if (ch === "{" && (m = s.slice(i).match(/^\{([1-9][0-9]*)([A-Z][a-z]?)\}/))) {
+      flush();
+      out += "<sup>" + m[1] + "</sup>" + m[2];
+      sub = true;
+      i += m[0].length - 1;
+      continue;
+    }
     if (/[0-9]/.test(ch)) { digits += ch; continue; }
     flush();
     sub = /[A-Za-z)\]]/.test(ch);

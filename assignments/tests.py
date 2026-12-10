@@ -47,6 +47,16 @@ class FlowTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.group.students.count(), 4)
 
+    def test_import_isotopes(self):
+        self.import_text("H2 + D2 ⇄ H{2H}")
+        reaction = Reaction.objects.get()
+        self.assertEqual(reaction.text(), "H2 + {2H}2 ⇄ 2H{2H}")
+        self.assertIn("<sup>2</sup>H<sub>2</sub>", reaction.html())
+        rows = self.import_text("H2 + {2H}2 ⇄ 2HD")
+        self.assertTrue(rows[0]["db_dups"])
+        self.import_text("H2 + {3H}2 ⇄ 2H{3H}")
+        self.assertEqual(Reaction.objects.count(), 2)
+
     def test_import_balances_and_dedupes(self):
         rows = self.import_text("Al + O2 = Al2O3\nO2 + Al → Al2O3\nH2 + O2 = H2O\nNa + Cl2 = KCl\nbad line")
         self.assertEqual(rows[0]["choice"], "opt0")

@@ -20,10 +20,16 @@ ELEMENTS = frozenset(
     Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce
     Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn
     Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl
-    Mc Lv Ts Og D""".split()
+    Mc Lv Ts Og""".split()
 )
 
 ELECTRON = "e"
+ISOTOPE = re.compile(r"\{([1-9][0-9]*)([A-Z][a-z]?)\}")
+
+
+def isotope_notation(formula: str) -> str:
+    """Разворачивает D и T, сохраняя символы элементов Dy, Ti и т. п."""
+    return re.sub(r"[DT](?![a-z])", lambda m: "{2H}" if m[0] == "D" else "{3H}", formula)
 
 
 class FormulaError(ValueError):
@@ -69,11 +75,11 @@ def _prepare(raw: str) -> str:
                lambda m: "^" + "".join(_SUP[c] for c in m.group(0)), s)
     for ch in _HYDRATE_DOTS:
         s = s.replace(ch, "·")
-    s = re.sub(r"(?<=[A-Za-z0-9)\]])\.(?=[0-9A-Z(\[])", "·", s)
+    s = re.sub(r"(?<=[A-Za-z0-9)\]}])\.(?=[0-9A-Z(\[{])", "·", s)
     # варианты записи заряда в скобках: {2-}, ^{2-}, ^(2-)
     s = re.sub(r"\^?\{([0-9]*[+-]|[+-][0-9]*)\}$", r"^\1", s)
     s = re.sub(r"\^\(([0-9]*[+-]|[+-][0-9]*)\)$", r"^\1", s)
-    return s
+    return isotope_notation(s)
 
 
 def _split_charge(s: str) -> tuple[str, int]:
@@ -104,7 +110,7 @@ def _split_charge(s: str) -> tuple[str, int]:
         return body, sign
     digits = d.group(1)
     head = body[:d.start()]
-    if head in ELEMENTS:                           # Fe3+, S2-, Al3+
+    if head in ELEMENTS or ISOTOPE.fullmatch(head):                           # Fe3+, S2-, Al3+
         return head, sign * int(digits)
     if len(digits) >= 2:                           # SO42-, PO43-, Cr2O72-
         rest = digits[:-1]
@@ -140,6 +146,12 @@ def _parse_seq(s: str, i: int, closer: str | None) -> tuple[Counter, int]:
             if i == start:
                 raise FormulaError("пустые скобки")
             return counts, i + 1
+        elif ch == "{":
+            isotope = ISOTOPE.match(s, i)
+            if not isotope or isotope[2] not in ELEMENTS:
+                raise FormulaError(f"неверная запись изотопа в «{s}». Пример: {{2H}}")
+            n, i = _read_num(s, isotope.end())
+            counts[isotope[0]] += n
         elif ch.isupper():
             two = s[i:i + 2]
             if len(two) == 2 and two[1].islower() and two in ELEMENTS:
@@ -183,7 +195,8 @@ def parse_formula(raw: str) -> Formula:
         for el, k in sub.items():
             atoms[el] += k * mult
 
-    text = body + _charge_suffix(charge)
+    # D сохраняет ключи ранее записанных веществ, ответов и настроек заданий.
+    text = body.replace("{2H}", "D") + _charge_suffix(charge)
     return Formula(text=text, atoms=dict(atoms), charge=charge)
 
 
@@ -227,7 +240,13 @@ def formula_html(text: str) -> str:
             out.append(f"<sub>{digits}</sub>" if sub_mode else digits)
             digits = ""
 
-    for ch in body:
+    for token in re.finditer(ISOTOPE.pattern + r"|.", isotope_notation(body), re.DOTALL):
+        if token[1]:
+            flush()
+            out.append(f"<sup>{token[1]}</sup>{token[2]}")
+            sub_mode = True
+            continue
+        ch = token[0]
         if ch.isdigit():
             digits += ch
             continue
