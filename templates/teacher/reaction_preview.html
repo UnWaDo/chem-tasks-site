@@ -11,14 +11,25 @@
   <input type="hidden" name="step" value="save">
   {% for t in selected_tags %}<input type="hidden" name="tags" value="{{ t }}">{% endfor %}
   <input type="hidden" name="new_tags" value="{{ new_tags }}">
-  <textarea name="text" hidden>{{ text }}</textarea>
+  {% if table %}
+    <input type="hidden" name="table" value="{{ table }}">
+    <p class="muted small">Номера строк соответствуют первому листу Excel, включая скрытые строки.</p>
+  {% else %}
+    <textarea name="text" hidden>{{ text }}</textarea>
+  {% endif %}
   <div class="row"><label class="inline"><input type="checkbox" data-check-all="include"> отметить все</label></div>
   <table class="table import">
     {% for row in rows %}
     <tr class="{% if row.error %}bad{% elif row.db_dups or row.batch_dup %}dup{% elif not row.analysis.ok %}attn{% endif %}">
       <td class="n">{{ row.n }}</td>
       <td><input type="checkbox" name="include_{{ row.n }}" value="1" data-group="include" {% if row.include %}checked{% endif %} {% if row.error %}disabled{% endif %}></td>
-      <td><div class="src mono">{{ row.line }}</div>{% include "teacher/_analysis.html" %}</td>
+      <td><div class="src mono">{{ row.line }}</div>{% include "teacher/_analysis.html" %}
+        {% if table %}
+          {% for name in row.tags %}<span class="tag">{{ name }}</span> {% endfor %}
+          {% if row.comment %}<div class="small">{{ row.comment|linebreaksbr }}</div>{% endif %}
+          {% if row.source %}<div class="muted small">Источник: {{ row.source|linebreaksbr }}</div>{% endif %}
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
   </table>

@@ -26,6 +26,7 @@ class Reaction(models.Model):
     reversible = models.BooleanField("обратимая", default=False)
     signature = models.CharField(max_length=1000, db_index=True, editable=False)
     comment = models.TextField("комментарий", blank=True)
+    source = models.TextField("источник", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -74,21 +75,26 @@ class Reaction(models.Model):
             return [c.formula + "|" + normalize_note(c.note) for c in cs]
         return reaction_signature(keys(self.left()), keys(self.right()), self.above, self.below, self.reversible)
 
-    @transaction.atomic
-    def set_equation(self, eq: Equation, coefs=None):
-        """Сохраняет реакцию по разобранному уравнению (с заменой коэффициентов при необходимости)."""
+    def prepare_equation(self, eq: Equation, coefs=None):
+        """Заполняет поля и возвращает компоненты для одиночной или пакетной записи."""
         if coefs is not None:
             eq = eq.with_coefficients(coefs)
         self.above, self.below, self.reversible = eq.above, eq.below, eq.reversible
         self.signature = eq.signature()
+        return [
+            Component(reaction=self, side=side, position=i, coef=t.coef or 1,
+                      formula=t.formula.text, note=t.note, mark=t.mark)
+            for side, terms in (("L", eq.left), ("R", eq.right))
+            for i, t in enumerate(terms)
+        ]
+
+    @transaction.atomic
+    def set_equation(self, eq: Equation, coefs=None):
+        """Сохраняет реакцию по разобранному уравнению с заменой компонентов."""
+        components = self.prepare_equation(eq, coefs)
         self.save()
         self.components.all().delete()
-        Component.objects.bulk_create(
-            [Component(reaction=self, side="L", position=i, coef=t.coef or 1, formula=t.formula.text,
-                       note=t.note, mark=t.mark) for i, t in enumerate(eq.left)]
-            + [Component(reaction=self, side="R", position=i, coef=t.coef or 1, formula=t.formula.text,
-                         note=t.note, mark=t.mark) for i, t in enumerate(eq.right)]
-        )
+        Component.objects.bulk_create(components)
         if hasattr(self, "_prefetched_objects_cache"):
             self._prefetched_objects_cache.pop("components", None)
         return self

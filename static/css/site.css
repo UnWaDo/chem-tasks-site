@@ -134,6 +134,7 @@ form.inline { display: inline; }
 .table.import tr.dup .eq-line { opacity: .6; }
 .table.import tr.attn td:first-child { border-left: 3px solid var(--warn); }
 .table.import .n { color: var(--muted); width: 2.5rem; }
+.table.import td, .table.reactions td { overflow-wrap: anywhere; }
 .table.import .src { color: var(--muted); font-size: .8rem; }
 .scroll-x { overflow-x: auto; }
 .results td.cell { text-align: center; font-weight: 600; min-width: 2rem; }

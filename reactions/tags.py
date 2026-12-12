@@ -42,7 +42,7 @@ def filter_reactions(qs, q: str = "", tag: str = ""):
     """Фильтр списка реакций по строке поиска и тэгу ("-" — реакции без тэгов)."""
     if q:
         qs = qs.filter(Q(components__formula__icontains=q) | Q(tags__name__icontains=q)
-                       | Q(comment__icontains=q)).distinct()
+                       | Q(comment__icontains=q) | Q(source__icontains=q)).distinct()
     if tag == "-":
         qs = qs.filter(tags__isnull=True)
     elif tag.isdigit():

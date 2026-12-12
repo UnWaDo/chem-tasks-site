@@ -8,7 +8,7 @@
   <a class="btn" href="{% url 'tag_list' %}">Тэги</a>
 </div>
 <form method="get" class="filters">
-  <input name="q" value="{{ q }}" placeholder="Поиск по формуле, тэгу или комментарию">
+  <input name="q" value="{{ q }}" placeholder="Формула, тэг, комментарий или источник">
   {% include "teacher/_tag_filter.html" %}
   <button class="btn">Найти</button>
 </form>
@@ -19,7 +19,10 @@
   {% for r in page %}
   <tr>
     <td><input type="checkbox" name="ids" value="{{ r.pk }}"></td>
-    <td>{{ r.html }}{% if r.comment %}<div class="muted small">{{ r.comment }}</div>{% endif %}</td>
+    <td>{{ r.html }}
+      {% if r.comment %}<div class="muted small">{{ r.comment|linebreaksbr }}</div>{% endif %}
+      {% if r.source %}<div class="muted small">Источник: {{ r.source|linebreaksbr }}</div>{% endif %}
+    </td>
     <td>{% include "teacher/_tags.html" %}</td>
     <td>{{ r.n_used|default:"" }}</td>
     <td><a href="{% url 'reaction_edit' r.pk %}">изменить</a></td>

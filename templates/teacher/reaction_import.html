@@ -11,13 +11,25 @@
     <label for="import-text">Реакции, по одной на строке</label>
     {% include "teacher/_symbols.html" with target="import-text" %}
     <textarea name="text" id="import-text" rows="16" class="mono" placeholder="{{ example }}">{{ text }}</textarea>
-    <label>…или текстовый файл (.txt, UTF-8 или Windows-1251)<input type="file" name="file" accept=".txt,.csv,text/plain"></label>
+    <label>Или загрузите файл Excel (.xlsx) либо текст (.txt, .csv)
+      <input type="file" name="file" accept=".xlsx,.txt,.csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    </label>
+    <p class="muted small">Если выбран файл, текст из поля выше не используется. Для текстовых файлов подходят UTF-8 и Windows-1251.</p>
     {% include "teacher/_tag_picker.html" %}
     <p class="muted small">Выбранные тэги получат все загружаемые реакции.</p>
     <button class="btn primary">Проверить</button>
   </form>
 </section>
 <section class="card help">
+  <h2>Таблица Excel</h2>
+  <p>В первой строке разместите четыре заголовка по порядку</p>
+  <p><strong>Уравнение · Комментарий · Теги · Источник</strong></p>
+  <p>В каждой следующей строке укажите одно уравнение. Остальные ячейки можно оставить пустыми.
+    Разделяйте тэги точкой с запятой, например <code>Медь; ОВР</code>. Общие тэги добавятся к тэгам строки.
+    Комментарий и источник видны только учителю.</p>
+  <p class="muted small">Читается первый лист, включая скрытые и отфильтрованные строки.
+    До 5000 строк после заголовка и до 5 МБ. Вставляйте значения без формул Excel.
+    Перед сохранением можно снять отметки с отдельных строк.</p>
   {% include "teacher/_format_help.html" %}
   <p class="muted small">Строки, начинающиеся с <code>#</code>, пропускаются.</p>
   <p class="muted small">После выдачи задания класс увидит открытые баллы под псевдонимами. Изменить или закрепить псевдоним можно в разделе <a href="{% url 'group_list' %}">«Классы»</a>.</p>

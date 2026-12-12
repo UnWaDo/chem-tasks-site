@@ -1,4 +1,6 @@
 Django>=5.2,<5.3
 psycopg[binary]>=3.2
 whitenoise>=6.7
+openpyxl>=3.1.5,<3.2
+defusedxml>=0.7.1,<1
 gunicorn>=23.0; sys_platform != "win32"

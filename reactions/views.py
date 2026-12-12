@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,8 +11,9 @@ from django.views.decorators.http import require_POST
 from accounts.views import teacher_required
 from chem.equation import EquationError, equation_html, parse_equation, parse_lines
 
-from .models import Reaction, Tag
+from .models import Component, Reaction, Tag
 from .tags import filter_reactions, find_tag, get_or_create_tags, split_tag_names, tags_from_post
+from .xlsx import TableError, read_table, restore_table, table_lines
 
 EXAMPLE = """# строки с # — комментарии
 2H2 + O2 = 2H2O
@@ -32,7 +34,7 @@ def decode_upload(f) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
-def analyze_row(n, line, result, exclude_pk=None) -> dict:
+def analyze_row(n, line, result, exclude_pk=None, check_duplicates=True) -> dict:
     row = {"n": n, "line": line, "include": False, "choice": "asis", "options": [], "db_dups": []}
     if isinstance(result, Exception):
         row["error"] = str(result)
@@ -42,10 +44,11 @@ def analyze_row(n, line, result, exclude_pk=None) -> dict:
     row.update(eq=eq, analysis=a, html=mark_safe(equation_html(eq)), sig=eq.signature())
     row["options"] = [{"value": f"opt{i}", "coefs": c, "html": mark_safe(equation_html(eq, c))}
                       for i, c in enumerate(a.options)]
-    dups = Reaction.objects.filter(signature=row["sig"]).prefetch_related("components", "tags")
-    if exclude_pk:
-        dups = dups.exclude(pk=exclude_pk)
-    row["db_dups"] = list(dups[:5])
+    if check_duplicates:
+        dups = Reaction.objects.filter(signature=row["sig"]).prefetch_related("components", "tags")
+        if exclude_pk:
+            dups = dups.exclude(pk=exclude_pk)
+        row["db_dups"] = list(dups[:5])
     if a.ok or not a.options:
         row["choice"] = "asis"
     else:
@@ -110,20 +113,68 @@ def reaction_list(request):
         "page": page, "q": q, "tag": tag, "all_tags": Tag.objects.all(), "total": qs.count()})
 
 
+def _import_lines(request):
+    """Текст и Excel попадают в одну проверку, с исходными номерами строк."""
+    text = request.POST.get("text", "")
+    upload = request.FILES.get("file")
+    if request.POST.get("step") == "save" and "table" in request.POST:
+        return table_lines(restore_table(request.POST["table"])), "", ""
+    if upload:
+        if upload.name.lower().endswith(".xlsx"):
+            rows, token = read_table(upload)
+            return table_lines(rows), "", token
+        if upload.name.lower().endswith((".xls", ".xlsm", ".ods")):
+            raise TableError("Сохраните таблицу в формате .xlsx.")
+        text = decode_upload(upload)
+    return ((n, line, res, {}) for n, line, res in parse_lines(text)), text, ""
+
+
+@transaction.atomic
+def _save_rows(data, rows):
+    selected = [r for r in rows if "eq" in r and data.get(f"include_{r['n']}")]
+    if not selected:
+        return 0
+    common = {t.pk for t in tags_from_post(data)}
+    names = list(dict.fromkeys(name for row in selected for name in row.get("tags", [])))
+    tag_ids = {name: tag.pk for name, tag in zip(names, get_or_create_tags(names))}
+
+    reactions, components = [], []
+    for row in selected:
+        coefs = chosen_coefs(row, data.get(f"choice_{row['n']}", row["choice"]))
+        reaction = Reaction(comment=row.get("comment", ""), source=row.get("source", ""))
+        components.extend(reaction.prepare_equation(row["eq"], coefs))
+        reactions.append(reaction)
+
+    # PostgreSQL возвращает id новых реакций. Их используют и компоненты, и связи с тэгами.
+    Reaction.objects.bulk_create(reactions, batch_size=500)
+    Component.objects.bulk_create(components, batch_size=500)
+    links = []
+    for reaction, row in zip(reactions, selected):
+        ids = common | {tag_ids[name] for name in row.get("tags", [])}
+        links.extend(Reaction.tags.through(reaction_id=reaction.pk, tag_id=pk) for pk in ids)
+    Reaction.tags.through.objects.bulk_create(links, batch_size=500)
+    return len(reactions)
+
+
 @teacher_required
 def reaction_import(request):
     if request.method != "POST":
         return render(request, "teacher/reaction_import.html", {"example": EXAMPLE, **_selected_tags_context()})
 
-    text = request.POST.get("text", "")
-    if request.FILES.get("file"):
-        text = decode_upload(request.FILES["file"])
-    step = request.POST.get("step", "preview")
+    tag_ctx = _selected_tags_context(request.POST)
+    try:
+        lines, text, table = _import_lines(request)
+    except TableError as exc:
+        messages.error(request, str(exc))
+        return render(request, "teacher/reaction_import.html", {
+            "example": EXAMPLE, "text": request.POST.get("text", ""), **tag_ctx})
 
+    saving = request.POST.get("step") == "save"
     rows = []
     seen = {}
-    for n, line, res in parse_lines(text):
-        row = analyze_row(n, line, res)
+    for n, line, res, metadata in lines:
+        row = analyze_row(n, line, res, check_duplicates=False)
+        row.update(metadata)
         if "sig" in row:
             if row["sig"] in seen:
                 row["batch_dup"] = seen[row["sig"]]
@@ -132,21 +183,19 @@ def reaction_import(request):
                 seen[row["sig"]] = n
         rows.append(row)
 
-    if step == "save":
-        tags = tags_from_post(request.POST)
-        created = skipped = 0
-        for row in rows:
-            if "eq" not in row or not request.POST.get(f"include_{row['n']}"):
-                skipped += 1
-                continue
-            coefs = chosen_coefs(row, request.POST.get(f"choice_{row['n']}", row["choice"]))
-            r = Reaction().set_equation(row["eq"], coefs)
-            r.tags.add(*tags)
-            created += 1
-        messages.success(request, f"Добавлено реакций: {created}. Пропущено строк: {skipped}.")
+    if saving:
+        created = _save_rows(request.POST, rows)
+        messages.success(request, f"Добавлено реакций: {created}. Пропущено строк: {len(rows) - created}.")
         return redirect("reaction_list")
 
-    tag_ctx = _selected_tags_context(request.POST)
+    # Один поиск по всем сигнатурам вместо запроса на каждую строку книги.
+    duplicates = {}
+    for dup in Reaction.objects.filter(signature__in=seen).prefetch_related("components", "tags"):
+        duplicates.setdefault(dup.signature, []).append(dup)
+    for row in rows:
+        if row.get("sig") in duplicates:
+            row["db_dups"] = duplicates[row["sig"]][:5]
+            row["include"] = False
     if not rows:
         messages.error(request, "Не найдено ни одной строки с реакцией.")
         return render(request, "teacher/reaction_import.html", {"example": EXAMPLE, "text": text, **tag_ctx})
@@ -159,11 +208,13 @@ def reaction_import(request):
     tag_names = [t.name for t in tag_ctx["all_tags"] if t.pk in tag_ctx["selected_tags"]]
     tag_names += split_tag_names(tag_ctx["new_tags"])
     return render(request, "teacher/reaction_preview.html", {
-        "rows": rows, "text": text, "stats": stats, "tag_names": tag_names, **tag_ctx})
+        "rows": rows, "text": text, "table": table, "stats": stats, "tag_names": tag_names, **tag_ctx})
 
 
 class ReactionForm(forms.Form):
     text = forms.CharField(label="Уравнение", widget=forms.TextInput(attrs={"class": "mono wide", "id": "eq-text"}))
+    source = forms.CharField(label="Источник (виден только учителю)", required=False,
+                             widget=forms.Textarea(attrs={"rows": 2}))
     comment = forms.CharField(label="Комментарий (виден только учителю)", required=False,
                               widget=forms.Textarea(attrs={"rows": 2}))
 
@@ -171,7 +222,7 @@ class ReactionForm(forms.Form):
 @teacher_required
 def reaction_edit(request, pk=None):
     reaction = get_object_or_404(Reaction.objects.prefetch_related("components", "tags"), pk=pk) if pk else None
-    initial = {"text": reaction.text(), "comment": reaction.comment} if reaction else {}
+    initial = {"text": reaction.text(), "comment": reaction.comment, "source": reaction.source} if reaction else {}
     form = ReactionForm(request.POST or None, initial=initial)
     row = None
     if request.method == "POST":
@@ -189,6 +240,7 @@ def reaction_edit(request, pk=None):
         if "eq" in row and ((row["analysis"].ok and not row["db_dups"]) or confirmed):
             obj = reaction or Reaction()
             obj.comment = form.cleaned_data["comment"]
+            obj.source = form.cleaned_data["source"]
             obj.set_equation(row["eq"], chosen_coefs(row, request.POST.get("choice_1", row["choice"])))
             obj.tags.set(tags_from_post(request.POST))
             messages.success(request, "Реакция сохранена.")

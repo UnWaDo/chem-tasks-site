@@ -1,9 +1,12 @@
 from datetime import timedelta
+from io import BytesIO
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import Workbook
 
 from accounts.models import SiteInfo, StudentGroup
 from accounts.utils import create_students
@@ -11,6 +14,106 @@ from reactions.models import Reaction, Tag
 
 from .logic import answer_form, find_ambiguities, item_view
 from .models import Answer, Appeal, Assignment, AssignmentItem, Submission
+
+
+class ExcelImportTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("teacher-xlsx", is_staff=True))
+        self.url = reverse("reaction_import")
+
+    def book(self, *rows, header=("Уравнение", "Комментарий", "Теги", "Источник")):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(header)
+        for row in rows:
+            sheet.append(row)
+        sheet.row_dimensions[2].hidden = True
+        other = workbook.create_sheet()
+        other.append(header)
+        other.append(["2Na + Cl2 → 2NaCl"])
+        workbook.active = 1
+        data = BytesIO()
+        workbook.save(data)
+        return SimpleUploadedFile("Реакции.XLSX", data.getvalue())
+
+    def test_preview_and_selected_rows(self):
+        common = Tag.objects.create(name="Общий")
+        upload = self.book(
+            ["H2 + O2 → H2O", "Первая\n<пример>", "Водород; ОВР; общий", "Книга А\nС. 42"],
+            [],
+            ["# пропустить"],
+            ["O2 + H2 → H2O", "", "Лишний"],
+            ["ошибка"],
+            ["", "Без уравнения"],
+            ["Fe + S →^(t°) FeS", None, "Железо, сера; овр"],
+            ["C + O2 → CO2", None, "Пропуск"],
+        )
+        response = self.client.post(self.url, {"file": upload, "tags": [common.pk], "text": "не используется"})
+        self.assertContains(response, "&lt;пример&gt;")
+        self.assertContains(response, "Книга А")
+        self.assertContains(response, 'name="table"')
+        rows = response.context["rows"]
+        self.assertEqual([r["n"] for r in rows], [2, 5, 6, 7, 8, 9])
+        self.assertEqual(rows[1]["batch_dup"], 2)
+        self.assertFalse(rows[1]["include"])
+        self.assertEqual(response.context["stats"]["errors"], 2)
+        self.assertFalse(Reaction.objects.exists())
+        self.assertEqual(Tag.objects.count(), 1)
+        result = self.client.post(self.url, {
+            "step": "save", "table": response.context["table"], "tags": [common.pk],
+            "include_2": "1", "choice_2": "opt0", "include_6": "1", "include_8": "1",
+        })
+        self.assertRedirects(result, reverse("reaction_list"))
+        first, second = Reaction.objects.order_by("pk")
+        self.assertEqual(first.reference(), ({"H2": 2, "O2": 1}, {"H2O": 2}))
+        self.assertEqual(first.comment, "Первая\n<пример>")
+        self.assertEqual(first.source, "Книга А\nС. 42")
+        self.assertEqual(second.above, "t°")
+        self.assertEqual(second.source, "")
+        self.assertEqual(set(first.tags.values_list("name", flat=True)), {"Водород", "Общий", "ОВР"})
+        self.assertEqual(set(second.tags.values_list("name", flat=True)), {"Железо, сера", "Общий", "ОВР"})
+        self.assertEqual(Tag.objects.count(), 4)
+        listing = self.client.get(reverse("reaction_list"), {"q": "книга а"})
+        self.assertEqual(list(listing.context["page"]), [first])
+        edit = reverse("reaction_edit", args=[first.pk])
+        self.assertContains(self.client.get(edit), "Книга А")
+        self.client.post(edit, {"text": first.text(), "source": "Книга Б"})
+        first.refresh_from_db()
+        self.assertEqual(first.source, "Книга Б")
+        duplicate = self.client.post(self.url, {"file": self.book(["2H2 + O2 → 2H2O"])})
+        self.assertFalse(duplicate.context["rows"][0]["include"])
+        self.assertEqual(duplicate.context["stats"]["dups"], 1)
+
+    def test_large_table(self):
+        upload = self.book(*([f"Fe + S →^(опыт {n}) FeS", "", "Железо"] for n in range(1001)))
+        preview = self.client.post(self.url, {"file": upload})
+        data = {"step": "save", "table": preview.context["table"]}
+        data.update({f"include_{r['n']}": "1" for r in preview.context["rows"] if r["include"]})
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Reaction.objects.count(), 1001)
+        self.assertEqual(Tag.objects.get().reactions.count(), 1001)
+        self.assertEqual(Reaction.objects.last().reference(), ({"Fe": 1, "S": 1}, {"FeS": 1}))
+
+    def test_invalid_uploads(self):
+        for upload, message in [
+            (SimpleUploadedFile("bad.xlsx", b"???"), "Не удалось прочитать"),
+            (self.book(["H2"], header=["Уравнение", "Теги"]), "ожидаются столбцы"),
+            (self.book(["H2", "=1+2"]), "строке 2"),
+            (self.book(), "Не найдено"),
+        ]:
+            with self.subTest(message=message):
+                self.assertContains(self.client.post(self.url, {"file": upload}), message)
+        result = self.client.post(self.url, {"step": "save", "table": "подмена", "include_2": "1"})
+        self.assertContains(result, "Загрузите таблицу заново")
+        self.assertFalse(Reaction.objects.exists())
+
+    def test_text_upload_still_works(self):
+        upload = SimpleUploadedFile("test.txt", "# строка\nFe + S = FeS".encode("cp1251"))
+        response = self.client.post(self.url, {"file": upload})
+        self.assertEqual(response.context["rows"][0]["n"], 2)
+        self.assertNotContains(response, 'name="table"')
+        self.assertContains(response, "# строка")
 
 
 class FlowTests(TestCase):

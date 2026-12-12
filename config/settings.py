@@ -123,6 +123,9 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "login"
 
+# Предпросмотр импорта до 5000 строк с отметками и выбором коэффициентов.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 11000
+
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 
 if not DEBUG:
