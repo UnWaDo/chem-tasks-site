@@ -3,6 +3,7 @@ from django.utils.safestring import mark_safe
 
 from chem.equation import term_html
 from chem.formula import formula_html as _formula_html
+from chem.grading import answer_checks
 
 register = template.Library()
 
@@ -15,6 +16,27 @@ def formula(text):
 @register.simple_tag
 def term(coef, formula, note="", mark="", show_coef=True):
     return mark_safe(term_html(coef, formula, note, mark, show_coef))
+
+
+@register.inclusion_tag("_answer_checks.html")
+def answer_badges(data, item):
+    """Вычисляем значки и для старых работ, не меняя сохранённую оценку."""
+    refs = [item.reaction, *item.alternatives.all()]
+    checks = answer_checks(data or {}, [r.reference() for r in refs])
+    if not checks:
+        return {}
+    badges = [
+        ("balance", "Баланс", checks.balanced,
+         "Число атомов каждого элемента и суммарный заряд слева и справа должны совпадать."),
+        ("elements", "Элементы", checks.elements,
+         "Набор элементов с каждой стороны сравнивается с допустимыми ответами без учёта числа атомов."),
+        ("substances", "Вещества", checks.substances,
+         "Формулы реагентов и продуктов сравниваются с допустимыми ответами без учёта коэффициентов."),
+    ]
+    if checks.coefficients is not None:
+        badges.append(("coefficients", "Коэффициенты", checks.coefficients,
+                       "Коэффициенты сравниваются с допустимыми ответами для этих веществ."))
+    return {"badges": badges, "checks": checks}
 
 
 @register.filter

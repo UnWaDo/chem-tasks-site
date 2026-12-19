@@ -360,9 +360,15 @@ class FlowTests(TestCase):
         # результаты скрыты до подтверждения учителем
         r = s.get(reverse("student_assignment", args=[a.pk]))
         self.assertFalse(r.context["visible"])
+        self.assertNotContains(r, 'class="answer-checks"')
         self.client.post(reverse("assignment_release", args=[a.pk]), {"action": "show"})
         r = s.get(reverse("student_assignment", args=[a.pk]))
         self.assertTrue(r.context["visible"])
+        self.assertContains(r, 'aria-label="Баланс — верно"', count=2)
+        self.assertContains(r, 'aria-label="Баланс — ошибка"', count=1)
+        self.assertContains(r, 'aria-label="Элементы — верно"', count=3)
+        self.assertContains(r, 'aria-label="Вещества — ошибка"', count=1)
+        self.assertContains(r, 'aria-label="Коэффициенты — ошибка"', count=1)
 
         # апелляция по разбавленной кислоте
         ans = sub.answers.get(item=dil)
@@ -371,6 +377,9 @@ class FlowTests(TestCase):
         self.assertEqual(ap.status, Appeal.OPEN)
         r = self.client.get(reverse("submission_detail", args=[sub.pk]))
         self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Набор веществ не совпадает с ожидаемым. (0 б.)")
+        self.assertContains(r, 'aria-label="Баланс — верно"', count=2)
+        self.assertContains(r, 'aria-label="Вещества — ошибка"', count=1)
 
         # учитель добавляет концентрированный вариант как допустимый -> перепроверка
         dil.alternatives.add(conc.reaction)
@@ -385,11 +394,40 @@ class FlowTests(TestCase):
         self.client.post(reverse("assignment_regrade", args=[a.pk]))
         sub.refresh_from_db()
         self.assertEqual(sub.score, 3)
+        r = self.client.get(reverse("submission_detail", args=[sub.pk]))
+        self.assertContains(r, 'aria-label="Вещества — верно"', count=3)
+        self.assertContains(r, 'aria-label="Коэффициенты — ошибка"', count=1)
+        r = s.get(reverse("student_assignment", args=[a.pk]))
+        self.assertContains(r, 'class="answer-checks"', count=2)
+        self.assertNotContains(r, 'aria-label="Коэффициенты — ошибка"')
 
         self.client.post(reverse("submission_detail", args=[sub.pk]),
                          {"action": "appeal", "appeal": ap.pk, "decision": "reject", "response": "уже учтено", "score": ""})
         ap.refresh_from_db()
         self.assertEqual(ap.status, Appeal.REJECTED)
+
+    def test_answer_badges_wrong_elements_invalid_and_empty(self):
+        a = self.make_assignment(is_published=True)
+        invalid, _, swapped = a.items.all()
+        student = self.student_client()
+        url = reverse("student_assignment", args=[a.pk])
+        post = {
+            "action": "submit",
+            f"a_{invalid.pk}_L_0_f": "Cu", f"a_{invalid.pk}_R_0_f": "<script>1</script>",
+            f"a_{swapped.pk}_L_0_f": "NaOH", f"a_{swapped.pk}_L_1_f": "HCl",
+            f"a_{swapped.pk}_R_0_f": "KCl", f"a_{swapped.pk}_R_1_f": "H2O",
+        }
+        student.post(url, post)
+        page = student.get(url)
+        self.assertContains(page, 'class="answer-checks"', count=2)
+        self.assertContains(page, "Ответ не дан.")
+        self.assertContains(page, 'aria-label="Элементы — не удалось проверить"')
+        self.assertContains(page, 'aria-label="Элементы — ошибка"')
+        self.assertContains(page, "Только слева — Na.")
+        self.assertContains(page, "Только справа — K.")
+        self.assertNotContains(page, "<script>1</script>")
+        self.assertNotContains(page, "NaCl")
+        self.assertNotContains(page, "HNO")
 
     def test_add_student_answer_as_alternative(self):
         self.import_text("2H2O2 = 2H2O + O2")

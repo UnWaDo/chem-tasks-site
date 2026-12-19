@@ -2,7 +2,7 @@ import unittest
 
 from chem.equation import EquationError, markup_html, parse_equation
 from chem.formula import FormulaError, formula_html, parse_formula
-from chem.grading import grade
+from chem.grading import answer_checks, grade
 
 
 class FormulaTests(unittest.TestCase):
@@ -174,6 +174,76 @@ class GradingTests(unittest.TestCase):
         ref = [({"NaOH": 1, "HCl": 1}, {"NaCl": 1, "H2O": 1})]
         g = grade({"L": [{"f": "NaOH"}, {"f": "HCl"}, {"f": "H2O"}], "R": [{"f": "NaCl"}]}, ref)
         self.assertIn("вод", g.feedback)
+
+    def test_independent_checks(self):
+        for text, expected in [
+            ("2H2 + O2 = 2H2O", (True, True, True, True)),
+            ("4H2 + 2O2 = 4H2O", (True, True, True, False)),
+            ("H2 + O2 = H2O", (False, True, True, False)),
+            ("H2 + O2 = H2O2", (True, True, False, None)),
+            ("H2 + O2 = HO", (False, True, False, None)),
+            ("2H2 + O2 = 2H2S", (False, False, False, None)),
+            ("2H2 + S2 = 2H2S", (True, False, False, None)),
+            ("2H2O = 2H2 + O2", (True, True, False, None)),
+        ]:
+            with self.subTest(text=text):
+                eq = parse_equation(text)
+                answer = {s: [{"f": t.formula.text, "c": str(t.coef or "")} for t in terms]
+                          for s, terms in (("L", eq.left), ("R", eq.right))}
+                c = answer_checks(answer, self.ref)
+                self.assertEqual((c.balanced, c.elements, c.substances, c.coefficients), expected)
+
+    def test_checks_alternatives_and_normalization(self):
+        refs = self.ref + [({"Na": 2, "Cl2": 1}, {"NaCl": 2})]
+        answer = {"L": [{"f": "Cl₂"}, {"f": "Na"}, {"f": "Na"}], "R": [{"f": "NaCl", "c": "2"}]}
+        c = answer_checks(answer, refs)
+        self.assertTrue(c.balanced and c.elements and c.substances and c.coefficients)
+        answer["R"] = [{"f": "NaCl2"}]
+        c = answer_checks(answer, refs)
+        self.assertTrue(c.elements)
+        self.assertFalse(c.substances)
+        # Нельзя взять реагенты от одного варианта, а продукты от другого.
+        answer["R"] = [{"f": "H₂O"}]
+        c = answer_checks(answer, refs)
+        self.assertFalse(c.elements)
+        self.assertFalse(c.substances)
+
+    def test_alternative_without_partial_credit(self):
+        refs = self.ref + [({"H2": 1, "O2": 1}, {"H2O2": 1})]
+        answer = {"L": [{"f": "H2", "c": "2"}, {"f": "O2"}], "R": [{"f": "H2O2"}]}
+        result = grade(answer, refs, partial=0)
+        self.assertEqual((result.score, result.verdict, result.ref_index), (0, "partial", 1))
+        self.assertIn("Вещества верны", result.feedback)
+        self.assertTrue(answer_checks(answer, refs).substances)
+
+    def test_checks_charge_and_isotopes(self):
+        refs = [({"Cu^2+": 1, "e^-": 2}, {"Cu": 1})]
+        answer = {"L": [{"f": "Cu2+"}, {"f": "e"}], "R": [{"f": "Cu"}]}
+        c = answer_checks(answer, refs)
+        self.assertEqual(c.imbalance, {"заряд": 1})
+        self.assertTrue(c.elements and c.substances)
+        answer = {"L": [{"f": "H2"}, {"f": "O2"}], "R": [{"f": "D2O", "c": "2"}]}
+        c = answer_checks(answer, self.ref)
+        self.assertFalse(c.elements)
+        self.assertEqual(c.imbalance, {"H": 2, "{2H}": -4})
+
+    def test_checks_empty_incomplete_and_invalid(self):
+        self.assertIsNone(answer_checks({"L": [{"f": " "}]}, self.ref))
+        answer = {"L": [{"f": "H2", "c": "2"}, {"f": "O2"}]}
+        self.assertIsNone(answer_checks(answer, self.ref).balanced)
+        for coef in ("0", "²", "-2"):
+            answer["R"] = [{"f": "H2O", "c": coef}]
+            c = answer_checks(answer, self.ref)
+            self.assertIsNone(c.balanced)
+            self.assertTrue(c.elements and c.substances)
+            self.assertFalse(c.coefficients)
+        for f in ("Xx", "H²O", "<script>"):
+            answer["R"] = [{"f": f}]
+            c = answer_checks(answer, self.ref)
+            self.assertIsNone(c.balanced)
+            self.assertIsNone(c.elements)
+            self.assertFalse(c.substances)
+            self.assertEqual(grade(answer, self.ref).verdict, "wrong")
 
 
 if __name__ == "__main__":

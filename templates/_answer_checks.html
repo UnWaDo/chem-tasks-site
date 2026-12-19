@@ -1,0 +1,35 @@
+{% load chem_tags %}
+{% if badges %}
+  <div class="answer-checks">
+    {% for kind, label, passed, hint in badges %}
+      <span class="answer-check {{ passed|yesno:'ok,bad,unknown' }}" role="img"
+            aria-label="{{ label }} — {{ passed|yesno:'верно,ошибка,не удалось проверить' }}" title="{{ hint }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {% if kind == "balance" %}
+            <path d="M12 3v18m-5 0h10M4 6h16M5 6l-3.5 9h7L5 6zm14 0-3.5 9h7L19 6zM2 15a3.5 3.5 0 0 0 6 0m8 0a3.5 3.5 0 0 0 6 0"/>
+          {% elif kind == "elements" %}
+            <ellipse cx="12" cy="12" rx="4.3" ry="11" transform="rotate(45 12 12)"/>
+            <ellipse cx="12" cy="12" rx="4.3" ry="11" transform="rotate(-45 12 12)"/>
+            <circle cx="12" cy="12" r="1" fill="currentColor"/>
+          {% elif kind == "substances" %}
+            <path d="M8 3h8m-6 0v7L4 19a1.4 1.4 0 0 0 1.2 2h13.6a1.4 1.4 0 0 0 1.2-2l-6-9V3M7 15h10"/>
+          {% else %}
+            <path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/>
+          {% endif %}
+        </svg>
+        {{ label }}
+        <b aria-hidden="true">{{ passed|yesno:"✓,✕,—" }}</b>
+      </span>
+    {% endfor %}
+  </div>
+  {% if checks.left_only or checks.right_only %}
+    <div class="small muted">
+      {% if checks.left_only %}Только слева — {{ checks.left_only|join:", "|formula }}.{% endif %}
+      {% if checks.right_only %}Только справа — {{ checks.right_only|join:", "|formula }}.{% endif %}
+    </div>
+  {% elif checks.imbalance %}
+    <div class="small muted">Разность (слева − справа) —
+      {% for el, d in checks.imbalance.items %}{{ el|formula }} {% if d > 0 %}+{% endif %}{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    </div>
+  {% endif %}
+{% endif %}

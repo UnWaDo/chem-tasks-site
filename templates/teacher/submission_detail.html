@@ -28,7 +28,11 @@
     <div class="muted small">Эталон:</div><div>{{ row.item.reaction.html }}
       {% if row.alternatives %}<div class="small">Также принимаются: {% for r in row.alternatives %}{{ r.html }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
       {% if a.matched_reaction and a.matched_reaction.pk != row.item.reaction_id %}<div class="small">Ответ сопоставлен с вариантом: {{ a.matched_reaction.html }}</div>{% endif %}</div>
-    <div class="muted small">Автопроверка:</div><div>{{ a.feedback|default:"—" }} ({{ a.auto_score|score }} б.)</div>
+    <div class="muted small">Автопроверка:</div>
+    <div>
+      {{ a.feedback|default:"—" }} ({{ a.auto_score|score }} б.)
+      {% if sub.is_submitted and a %}{% answer_badges a.data row.item %}{% endif %}
+    </div>
   </div>
 
   {% if a %}

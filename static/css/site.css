@@ -233,7 +233,21 @@ button.add:hover, button.add:focus-visible { border-style: solid; }
 .verdict-partial .verdict { color: var(--warn); }
 .verdict-wrong .verdict, .verdict-empty .verdict { color: var(--bad); }
 .grid-qa { display: grid; grid-template-columns: 8rem 1fr; gap: .35rem .8rem; align-items: baseline; }
-@media (max-width: 600px) { .grid-qa { grid-template-columns: 1fr; } }
+.grid-qa > div { min-width: 0; overflow-wrap: anywhere; }
+.grid-qa .eq { max-width: 100%; overflow-x: auto; }
+.answer-checks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .45rem 0 .25rem; }
+.answer-check { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .55rem;
+  border-radius: 6px; background: var(--bg); color: var(--muted); font-size: .85rem; font-weight: 600; }
+.answer-check.ok { background: var(--ok-soft); color: var(--ok); }
+.answer-check.bad { background: var(--bad-soft); color: var(--bad); }
+.answer-check svg { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.answer-check b { margin-left: auto; }
+@media (max-width: 600px) {
+  .grid-qa { grid-template-columns: 1fr; }
+  .answer-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr)); }
+  .answer-check { font-size: .8rem; padding: .3rem .4rem; gap: .25rem; }
+}
 .appeal { margin-top: .6rem; padding: .5rem .7rem; border-radius: 6px; background: var(--bg); }
 .appeal.open { background: var(--warn-soft); }
 .appeal blockquote { margin: .3rem 0; padding-left: .7rem; border-left: 3px solid var(--line); }

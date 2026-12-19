@@ -27,7 +27,10 @@
     </div>
     <div class="grid-qa">
       <div class="muted small">Ваш ответ:</div><div class="eq-big">{{ row.student_html }}</div>
-      {% if a.feedback and a.manual_score is None %}<div class="muted small">Проверка:</div><div>{{ a.feedback }}</div>{% endif %}
+      {% if a.feedback and a.manual_score is None %}
+        <div class="muted small">Проверка:</div>
+        <div>{{ a.feedback }}{% answer_badges a.data row.item %}</div>
+      {% endif %}
       {% if a.manual_comment %}<div class="muted small">Учитель:</div><div>{{ a.manual_comment }}</div>{% endif %}
       {% if assignment.show_correct_answers %}<div class="muted small">Правильно:</div><div>{{ row.item.reaction.html }}</div>{% endif %}
     </div>

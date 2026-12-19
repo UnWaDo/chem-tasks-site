@@ -120,7 +120,7 @@ def _split_charge(s: str) -> tuple[str, int]:
 
 def _read_num(s: str, i: int) -> tuple[int, int]:
     j = i
-    while j < len(s) and s[j].isdigit():
+    while j < len(s) and s[j].isdecimal():
         j += 1
     if j == i:
         return 1, i
