@@ -36,6 +36,7 @@ class Assignment(models.Model):
     show_correct_answers = models.BooleanField("показывать правильные ответы в результатах", default=False)
     allow_appeals = models.BooleanField("разрешить апелляции", default=True)
     partial_credit = models.BooleanField("½ балла за верные вещества с неверными коэффициентами", default=True)
+    ignore_brackets = models.BooleanField("не учитывать скобки в формулах", default=False)
 
     # настройки показа по умолчанию (могут переопределяться в каждой реакции задания)
     show_reactants = models.BooleanField("показывать реагенты", default=True)
@@ -86,6 +87,7 @@ class AssignmentItem(models.Model):
     show_products = models.BooleanField(null=True, blank=True)
     show_count = models.BooleanField(null=True, blank=True)
     hide_water = models.BooleanField(null=True, blank=True)
+    ignore_brackets = models.BooleanField("не учитывать скобки в формулах", null=True, blank=True)
     # {"L:HNO3": true, "R:H2O": false} — явный показ/скрытие отдельных веществ
     overrides = models.JSONField(default=dict, blank=True)
 

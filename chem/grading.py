@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .balance import imbalance, is_balanced, reduce_coefs
-from .formula import FormulaError, normalize_formula, parse_formula
+from .formula import FormulaError, normalize_formula, parse_formula, simplify_brackets
 
 WATER = "H2O"
 Reference = tuple[dict[str, int], dict[str, int]]
@@ -33,6 +33,14 @@ class AnswerChecks:
         return None if self.imbalance is None else not self.imbalance
 
 
+def _add_coefficient(side: dict[str, int], formula: str, coef: int) -> None:
+    """Складывает повторы, сохраняя ноль как признак неверного коэффициента."""
+    if coef == 0 or side.get(formula) == 0:
+        side[formula] = 0
+    else:
+        side[formula] = side.get(formula, 0) + coef
+
+
 def collect_side(rows) -> tuple[dict[str, int], list[str]]:
     """Строки ответа [{"c": "2", "f": "H2"}] -> {формула: коэф}. Пустые строки пропускаются."""
     out: dict[str, int] = {}
@@ -54,18 +62,35 @@ def collect_side(rows) -> tuple[dict[str, int], list[str]]:
         else:
             problems.append(f"неверный коэффициент «{c}» у {f}")
             n = 0
-        out[key] = out.get(key, 0) + n
+        _add_coefficient(out, key, n)
     return out, problems
+
+
+def _merge_bracket_variants(side: dict[str, int]) -> dict[str, int]:
+    merged = {}
+    for formula, coef in side.items():
+        _add_coefficient(merged, simplify_brackets(formula), coef)
+    return merged
+
+
+def _comparison_data(answer: dict, references: list[Reference], ignore_brackets: bool):
+    """Общая подготовка ответа и всех эталонов для оценки и значков проверки."""
+    left, p1 = collect_side(answer.get("L"))
+    right, p2 = collect_side(answer.get("R"))
+    if ignore_brackets:
+        left, right = _merge_bracket_variants(left), _merge_bracket_variants(right)
+        references = [(_merge_bracket_variants(ref_l), _merge_bracket_variants(ref_r))
+                      for ref_l, ref_r in references]
+    return left, right, p1 + p2, references
 
 
 def _same_substances(left, right, ref_l, ref_r):
     return left.keys() == ref_l.keys() and right.keys() == ref_r.keys()
 
 
-def answer_checks(answer: dict, references: list[Reference]) -> AnswerChecks | None:
+def answer_checks(answer: dict, references: list[Reference], *, ignore_brackets: bool = False) -> AnswerChecks | None:
     """Баланс проверяем в самом ответе, состав обеих сторон — по одному допустимому варианту."""
-    left, p1 = collect_side(answer.get("L"))
-    right, p2 = collect_side(answer.get("R"))
+    left, right, problems, references = _comparison_data(answer, references, ignore_brackets)
     if not left and not right:
         return None
 
@@ -76,7 +101,7 @@ def answer_checks(answer: dict, references: list[Reference]) -> AnswerChecks | N
         return AnswerChecks(None, None, False, None)
 
     diff = None
-    if left and right and not (p1 or p2):
+    if left and right and not problems:
         diff = imbalance(lf, rf, [*left.values(), *right.values()])
 
     def elements(formulas):
@@ -91,17 +116,16 @@ def answer_checks(answer: dict, references: list[Reference]) -> AnswerChecks | N
     )
     return AnswerChecks(
         imbalance=diff, elements=same_elements, substances=substances,
-        coefficients=(not (p1 or p2) and (left, right) in references) if substances else None,
+        coefficients=(not problems and (left, right) in references) if substances else None,
         left_only=tuple(sorted(left_elements - right_elements)),
         right_only=tuple(sorted(right_elements - left_elements)),
     )
 
 
-def grade(answer: dict, references: list[Reference], partial: float = 0.5) -> GradeResult:
+def grade(answer: dict, references: list[Reference], partial: float = 0.5, *,
+          ignore_brackets: bool = False) -> GradeResult:
     """answer = {"L": [...], "R": [...]}; references — список (реагенты, продукты) {формула: коэф}."""
-    left, p1 = collect_side(answer.get("L"))
-    right, p2 = collect_side(answer.get("R"))
-    problems = p1 + p2
+    left, right, problems, references = _comparison_data(answer, references, ignore_brackets)
     if not left and not right:
         return GradeResult(0, "empty", "Ответ не дан.")
 

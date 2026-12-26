@@ -15,6 +15,11 @@
   {% if sub.is_submitted %}<button class="btn" name="action" value="reset" data-confirm="Вернуть работу ученику на доработку? Оценка будет сброшена до повторной сдачи.">Вернуть на доработку</button>{% endif %}
 </form>
 
+<nav class="actions" aria-label="Реакции в работе">
+  <a href="{% url 'submission_detail' sub.pk %}" class="btn small{% if not errors_only %} primary{% endif %}"{% if not errors_only %} aria-current="page"{% endif %}>Все реакции ({{ n_items }})</a>
+  <a href="?errors=1" class="btn small{% if errors_only %} primary{% endif %}"{% if errors_only %} aria-current="page"{% endif %}>Только с ошибками ({{ n_errors }})</a>
+</nav>
+
 {% for row in rows %}
 {% with a=row.answer %}
 <div class="card item verdict-{{ a.final_verdict|default:'empty' }}" id="item-{{ row.item.id }}">
@@ -79,5 +84,8 @@
   {% endfor %}
 </div>
 {% endwith %}
+{% empty %}
+  {% if errors_only and n_items %}<div class="msg success">Ошибок нет. Все реакции зачтены полностью.</div>
+  {% else %}<p class="muted">В задании нет реакций.</p>{% endif %}
 {% endfor %}
 {% endblock %}

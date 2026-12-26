@@ -141,7 +141,8 @@ def _items_qs(assignment):
 def grade_answer(answer: Answer, item: AssignmentItem) -> None:
     refs = [item.reaction] + list(item.alternatives.all())
     partial = 0.5 if item.assignment.partial_credit else 0.0
-    res = grade(answer.data or {}, [r.reference() for r in refs], partial=partial)
+    res = grade(answer.data or {}, [r.reference() for r in refs], partial=partial,
+                ignore_brackets=item.effective("ignore_brackets"))
     answer.auto_score = res.score
     answer.verdict = res.verdict
     answer.feedback = res.feedback

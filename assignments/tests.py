@@ -315,6 +315,97 @@ class FlowTests(TestCase):
         self.assertTrue(c.login(username=self.creds[idx]["login"], password=self.creds[idx]["password"]))
         return c
 
+    def test_bracket_settings_and_regrade(self):
+        self.import_text("Al(OH)3 + KOH = K[Al(OH)4]\nZn(OH)2 + 2NaOH = Na2[Zn(OH)4]")
+        settings = {"title": "Комплексы", "groups": [self.group.pk], "results_mode": "immediate",
+                    "show_reactants": "on", "partial_credit": "on"}
+        new = reverse("assignment_new")
+        self.assertContains(self.client.get(new), 'name="ignore_brackets"')
+        self.client.post(new, {**settings, "ignore_brackets": "on"})
+        a = Assignment.objects.get()
+        self.assertTrue(a.ignore_brackets)
+        self.client.post(reverse("assignment_add", args=[a.pk]),
+                         {"ids": list(Reaction.objects.order_by("pk").values_list("pk", flat=True))})
+        first, second = a.items.all()
+        detail = reverse("assignment_detail", args=[a.pk])
+        self.assertContains(self.client.get(detail), f'name="ignore_brackets_{second.pk}"')
+        self.client.post(detail, {f"ignore_brackets_{first.pk}": "", f"ignore_brackets_{second.pk}": "0"})
+        self.client.post(reverse("assignment_publish", args=[a.pk]), {"action": "publish"})
+        student = self.student_client()
+        url = reverse("student_assignment", args=[a.pk])
+        student.post(url, {
+            "action": "submit",
+            f"a_{first.pk}_L_0_f": "Al(OH)3", f"a_{first.pk}_L_1_f": "KOH",
+            f"a_{first.pk}_R_0_f": "KAl(OH)4",
+            f"a_{second.pk}_L_0_f": "Zn(OH)2", f"a_{second.pk}_L_1_f": "NaOH",
+            f"a_{second.pk}_L_1_c": "2", f"a_{second.pk}_R_0_f": "Na2(Zn(OH)4)",
+        })
+        sub = Submission.objects.get()
+        self.assertEqual(list(sub.answers.values_list("verdict", flat=True)), ["correct", "wrong"])
+        self.assertEqual(sub.answers.get(item=first).data["R"][0]["f"], "KAl(OH)4")
+        for page in (student.get(url), self.client.get(reverse("submission_detail", args=[sub.pk]))):
+            self.assertContains(page, 'aria-label="Баланс — верно"', count=2)
+            self.assertContains(page, 'aria-label="Вещества — верно"', count=1)
+            self.assertContains(page, 'aria-label="Вещества — ошибка"', count=1)
+            self.assertContains(page, 'aria-label="Коэффициенты — верно"', count=1)
+
+        self.client.post(reverse("assignment_copy", args=[a.pk]))
+        copy = Assignment.objects.exclude(pk=a.pk).get()
+        self.assertTrue(copy.ignore_brackets)
+        self.assertEqual(list(copy.items.values_list("ignore_brackets", flat=True)), [None, False])
+
+        self.client.post(reverse("assignment_edit", args=[a.pk]), settings)
+        self.client.post(detail, {f"ignore_brackets_{second.pk}": "1"})
+        regrade = reverse("assignment_regrade", args=[a.pk])
+        self.client.post(regrade)
+        self.assertEqual(list(sub.answers.values_list("verdict", flat=True)), ["wrong", "correct"])
+        self.client.post(detail, {"action": "reset_items"})
+        self.client.post(regrade)
+        sub.refresh_from_db()
+        self.assertEqual(sub.score, 0)
+        self.assertEqual(second.reaction.reference()[1], {"Na2[Zn(OH)4]": 1})
+
+    def test_submission_errors_filter(self):
+        a = self.make_assignment(is_published=True)
+        first, second, third = a.items.all()
+        self.student_client().post(reverse("student_assignment", args=[a.pk]), {
+            "action": "submit",
+            f"a_{first.pk}_L_0_f": "Cu", f"a_{first.pk}_L_1_f": "HNO3", f"a_{first.pk}_L_1_c": "4",
+            f"a_{first.pk}_R_0_f": "Cu(NO3)2", f"a_{first.pk}_R_1_f": "NO2", f"a_{first.pk}_R_1_c": "2",
+            f"a_{first.pk}_R_2_f": "H2O", f"a_{first.pk}_R_2_c": "2",
+            f"a_{third.pk}_L_0_f": "NaOH", f"a_{third.pk}_L_1_f": "HCl",
+            f"a_{third.pk}_R_0_f": "NaCl", f"a_{third.pk}_R_0_c": "2", f"a_{third.pk}_R_1_f": "H2O",
+        })
+        sub = Submission.objects.get()
+        full = reverse("submission_detail", args=[sub.pk])
+        filtered = full + "?errors=1"
+        results = reverse("assignment_results", args=[a.pk])
+        self.assertContains(self.client.get(results), f'href="{filtered}"', count=1)
+        page = self.client.get(full)
+        self.assertEqual(len(page.context["rows"]), 3)
+        self.assertContains(page, "Только с ошибками (2)")
+        page = self.client.get(filtered)
+        self.assertNotContains(page, f'id="item-{first.pk}"')
+        self.assertEqual([(r["n"], r["answer"].verdict) for r in page.context["rows"]],
+                         [(2, "empty"), (3, "partial")])
+
+        def score(item, points):
+            response = self.client.post(filtered, {"action": "score", "answer": sub.answers.get(item=item).pk,
+                                                   "manual_score": points})
+            self.assertRedirects(response, filtered)
+
+        score(second, "1")
+        score(third, "1")
+        page = self.client.get(filtered)
+        self.assertContains(page, "Ошибок нет")
+        self.assertContains(page, "Все реакции (3)")
+        self.assertEqual(page.context["rows"], [])
+        self.assertNotContains(self.client.get(results), f'href="{filtered}"')
+        score(first, "0")
+        page = self.client.post(filtered, {"action": "regrade"}, follow=True)
+        self.assertEqual([r["n"] for r in page.context["rows"]], [1])
+        self.assertEqual(page.context["sub"].score, 2)
+
     def test_student_flow_grading_appeal_regrade(self):
         a = self.make_assignment(is_published=True, results_mode=Assignment.RESULTS_MANUAL)
         conc, dil, neut = list(a.items.all())

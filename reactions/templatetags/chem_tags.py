@@ -22,7 +22,8 @@ def term(coef, formula, note="", mark="", show_coef=True):
 def answer_badges(data, item):
     """Вычисляем значки и для старых работ, не меняя сохранённую оценку."""
     refs = [item.reaction, *item.alternatives.all()]
-    checks = answer_checks(data or {}, [r.reference() for r in refs])
+    checks = answer_checks(data or {}, [r.reference() for r in refs],
+                           ignore_brackets=item.effective("ignore_brackets"))
     if not checks:
         return {}
     badges = [

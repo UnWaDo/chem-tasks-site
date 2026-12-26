@@ -179,6 +179,10 @@ sub, sup { font-size: .72em; line-height: 0; }
 .item-settings { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-bottom: .5rem; }
 label.mini { font-size: .8rem; color: var(--muted); margin: 0; }
 label.mini select { display: block; font-size: .85rem; padding: .2rem .3rem; margin-top: .1rem; width: auto; }
+@media (max-width: 600px) {
+  .item-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr)); gap: .5rem; }
+  .item-settings label.mini select { width: 100%; }
+}
 select.changed { border-color: var(--accent); background: var(--accent-soft); }
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .3rem 0 .5rem; }
 .chip { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--line); border-radius: 1em;

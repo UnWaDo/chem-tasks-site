@@ -14,6 +14,7 @@
     продукты — {{ assignment.show_products|yesno:"показаны,скрыты" }};
     число веществ — {{ assignment.show_count|yesno:"показано,не показано" }};
     вода — {{ assignment.hide_water|yesno:"скрыта,как обычно" }}</div>
+  <div>При автопроверке скобки в формулах по умолчанию {{ assignment.ignore_brackets|yesno:"не учитываются,учитываются" }}.</div>
   <div><b>Результаты:</b> {{ assignment.get_results_mode_display }}{% if assignment.results_mode == "date" %} ({{ assignment.results_date|date:"d.m.Y H:i" }}){% endif %}{% if assignment.show_correct_answers %}, с правильными ответами{% endif %}</div>
   <div><b>Сдано работ:</b> <a href="{% url 'assignment_results' assignment.pk %}">{{ n_sub }}</a></div>
 </div>
@@ -22,7 +23,7 @@
   <a class="btn" href="{% url 'assignment_edit' assignment.pk %}">Настройки</a>
   <a class="btn" href="{% url 'assignment_add' assignment.pk %}">+ Добавить реакции</a>
   <a class="btn" href="{% url 'assignment_check' assignment.pk %}">Проверка неоднозначностей{% if pending %} <span class="badge">{{ pending }}</span>{% endif %}</a>
-  {% if rows %}<button class="btn" form="items-form" name="action" value="preview" formtarget="_blank" title="Сохранить настройки показа и открыть задание глазами ученика">Как видит ученик</button>
+  {% if rows %}<button class="btn" form="items-form" name="action" value="preview" formtarget="_blank" title="Сохранить настройки реакций и открыть задание глазами ученика">Как видит ученик</button>
   {% else %}<a class="btn" href="{% url 'assignment_preview' assignment.pk %}" target="_blank">Как видит ученик</a>{% endif %}
   <a class="btn" href="{% url 'assignment_results' assignment.pk %}">Результаты</a>
   <form method="post" action="{% url 'assignment_publish' assignment.pk %}" class="inline">{% csrf_token %}
@@ -37,7 +38,9 @@
 <form method="post" id="items-form" data-show_reactants="{{ assignment.show_reactants|yesno:'1,0' }}"
       data-show_products="{{ assignment.show_products|yesno:'1,0' }}" data-show_count="{{ assignment.show_count|yesno:'1,0' }}"
       data-hide_water="{{ assignment.hide_water|yesno:'1,0' }}">{% csrf_token %}
-<p class="muted small">Нажимайте на вещество, чтобы переключать: <span class="chip-demo">авто</span> → <span class="chip-demo shown">показать</span> → <span class="chip-demo hidden">скрыть</span>. «Авто» — как настроено для стороны уравнения. Строка «Ученик видит» обновляется сразу; не забудьте сохранить.</p>
+<p class="muted small">Нажимайте на вещество для смены режима <span class="chip-demo">авто</span> → <span class="chip-demo shown">показать</span> → <span class="chip-demo hidden">скрыть</span>. «Авто» — как настроено для стороны уравнения. Строка «Ученик видит» обновляется сразу. Не забудьте сохранить изменения.</p>
+<p class="muted small">Если выбрать «Не учитывать скобки», при проверке можно менять вид скобок и опускать их, когда это не меняет состав вещества.
+  {% if n_sub %}Для сданных работ после сохранения нажмите «Перепроверить работы» в разделе <a href="{% url 'assignment_results' assignment.pk %}">«Результаты»</a>.{% endif %}</p>
 {% for row in rows %}
 {% with item=row.item view=row.view %}
 <div class="card item" id="item-{{ item.id }}" data-item>
@@ -77,7 +80,7 @@
 {% endwith %}
 {% endfor %}
 <div class="actions sticky">
-  <button class="btn primary">Сохранить настройки показа</button>
+  <button class="btn primary">Сохранить настройки реакций</button>
   <span class="unsaved small" hidden>Есть несохранённые изменения</span>
   <button class="btn" name="action" value="reset_items" data-confirm="Сбросить индивидуальные настройки всех реакций к настройкам задания?">Сбросить к настройкам задания</button>
 </div>

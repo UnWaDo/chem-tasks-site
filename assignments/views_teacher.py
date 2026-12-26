@@ -21,7 +21,13 @@ from .render import answer_html, preview_html
 from .logic import _items_qs, assignment_ambiguities, grade_submission, item_view, regrade_assignment
 from .models import Answer, Appeal, Assignment, AssignmentItem, Submission
 
-ITEM_FLAGS = ["show_reactants", "show_products", "show_count", "hide_water"]
+ITEM_FLAGS = {
+    "show_reactants": "Реагенты",
+    "show_products": "Продукты",
+    "show_count": "Число веществ",
+    "hide_water": "Прятать воду",
+    "ignore_brackets": "Не учитывать скобки",
+}
 
 
 class DateTimeLocal(forms.DateTimeInput):
@@ -35,7 +41,7 @@ class AssignmentForm(forms.ModelForm):
     class Meta:
         model = Assignment
         fields = ["title", "description", "groups", "opens_at", "due_at", "allow_late",
-                  "show_reactants", "show_products", "show_count", "hide_water",
+                  *ITEM_FLAGS,
                   "results_mode", "results_date", "show_correct_answers", "partial_credit", "allow_appeals"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
@@ -113,7 +119,7 @@ def assignment_edit(request, pk=None):
 
 @transaction.atomic
 def _save_items(data, items):
-    """Сохраняет настройки показа пунктов из формы конструктора задания (если они есть в запросе)."""
+    """Сохраняет настройки реакций из формы конструктора задания (если они есть в запросе)."""
     for item in items:
         if not any(f"{f}_{item.id}" in data for f in ITEM_FLAGS):
             continue
@@ -146,7 +152,7 @@ def assignment_detail(request, pk):
         _save_items(request.POST, items)
         if request.POST.get("action") == "preview":
             return redirect("assignment_preview", pk)
-        messages.success(request, "Настройки показа сохранены.")
+        messages.success(request, "Настройки реакций сохранены.")
         return redirect("assignment_detail", pk)
 
     rows = []
@@ -158,8 +164,7 @@ def assignment_detail(request, pk):
     pending = sum(len(x["pending"]) for x in assignment_ambiguities(assignment)) if items else 0
     return render(request, "teacher/assignment_detail.html", {
         "assignment": assignment, "rows": rows, "n_sub": n_sub, "pending": pending,
-        "flags": [("show_reactants", "Реагенты"), ("show_products", "Продукты"),
-                  ("show_count", "Число веществ"), ("hide_water", "Прятать воду")]})
+        "flags": ITEM_FLAGS.items()})
 
 
 @teacher_required
@@ -377,6 +382,9 @@ def assignment_results(request, pk):
                           len(items), sub.percent if sub and sub.percent is not None else ""])
         return resp
 
+    for row in rows:
+        if row["sub"] and row["sub"].is_submitted:
+            row["n_errors"] = sum(c["verdict"] != "correct" for c in row["cells"])
     n_open_appeals = Appeal.objects.filter(answer__submission__assignment=assignment, status=Appeal.OPEN).count()
     return render(request, "teacher/assignment_results.html", {
         "assignment": assignment, "items": items, "rows": rows, "n_open_appeals": n_open_appeals})
@@ -443,13 +451,19 @@ def submission_detail(request, pk):
         elif action == "regrade":
             grade_submission(sub)
             messages.success(request, "Работа перепроверена.")
-        return redirect("submission_detail", pk)
+        return redirect(request.get_full_path())
 
+    errors_only = request.GET.get("errors") == "1"
     items = list(_items_qs(assignment))
     answers = {a.item_id: a for a in sub.answers.select_related("matched_reaction").prefetch_related("appeals")}
     rows = []
+    n_errors = 0
     for n, item in enumerate(items, 1):
         a = answers.get(item.id)
+        if not a or a.final_verdict != "correct":
+            n_errors += 1
+        elif errors_only:
+            continue
         rows.append({
             "n": n, "item": item, "answer": a,
             "student_html": answer_html(a.data if a else {}, item.reaction),
@@ -459,6 +473,7 @@ def submission_detail(request, pk):
         })
     return render(request, "teacher/submission_detail.html", {
         "sub": sub, "assignment": assignment, "rows": rows,
+        "errors_only": errors_only, "n_errors": n_errors, "n_items": len(items),
         "student": getattr(sub.student, "student", None)})
 
 

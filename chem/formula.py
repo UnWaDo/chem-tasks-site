@@ -224,6 +224,28 @@ def is_valid_formula(raw: str) -> bool:
         return False
 
 
+def simplify_brackets(text: str) -> str:
+    """Убирает необязательные скобки в нормализованной формуле только для сравнения."""
+    if "(" not in text and "[" not in text:
+        return text
+    if not is_valid_formula(text):
+        return text
+    groups = [[]]
+    for i, ch in enumerate(text):
+        if ch in "([":
+            groups.append([])
+        elif ch in ")]":
+            group = "".join(groups.pop())
+            # В [OH]2 индекс относится ко всей группе, в [O]2 — к одному атому.
+            single_atom = group in ELEMENTS or group == "D" or ISOTOPE.fullmatch(group) is not None
+            if text[i + 1:i + 2].isdecimal() and not single_atom:
+                group = f"({group})"
+            groups[-1].append(group)
+        else:
+            groups[-1].append(ch)
+    return "".join(groups[0])
+
+
 def formula_html(text: str) -> str:
     """HTML с индексами и зарядом. Принимает нормализованную (или произвольную) запись."""
     if "^" in text:

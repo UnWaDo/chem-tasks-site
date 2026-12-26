@@ -31,6 +31,7 @@
       {% elif not r.sub.is_submitted %}<span class="tag">черновик</span>
       {% else %}<a href="{% url 'submission_detail' r.sub.pk %}">сдано {{ r.sub.submitted_at|date:"d.m H:i" }}</a>{% if r.sub.is_late %} <span class="tag warn">поздно</span>{% endif %}
         {% if assignment.results_mode != "immediate" %}{% if r.sub.results_visible %}<span class="tag ok" title="ученик видит результат">👁</span>{% endif %}{% endif %}
+        {% if r.n_errors %} · <a class="small" href="{% url 'submission_detail' r.sub.pk %}?errors=1" title="Показать только реакции с ошибками">Ошибки ({{ r.n_errors }})</a>{% endif %}
       {% endif %}
     </td>
     {% for c in r.cells %}

@@ -170,6 +170,54 @@ class GradingTests(unittest.TestCase):
         answer["R"][0]["f"] = "H{3H}"
         self.assertEqual(grade(answer, ref).verdict, "wrong")
 
+    def test_ignore_brackets(self):
+        ref = [({"Al(OH)3": 1, "KOH": 1}, {"K[Al(OH)4]": 1})]
+        for product in ("K(Al(OH)4)", "KAl(OH)4", "KAl[OH]₄", "K[(Al[OH]4)]"):
+            with self.subTest(product=product):
+                answer = {"L": [{"f": "Al(OH)3"}, {"f": "KOH"}], "R": [{"f": product}]}
+                self.assertEqual(grade(answer, ref).verdict, "wrong")
+                self.assertFalse(answer_checks(answer, ref).substances)
+                self.assertEqual(grade(answer, ref, ignore_brackets=True).verdict, "correct")
+                checks = answer_checks(answer, ref, ignore_brackets=True)
+                self.assertTrue(checks.balanced and checks.elements and checks.substances and checks.coefficients)
+        # Скобки могут быть только в ответе, в том числе у реагентов.
+        answer = {"L": [{"f": "[H]2", "c": "2"}, {"f": "(O2)"}], "R": [{"f": "(H₂O)", "c": "2"}]}
+        self.assertEqual(grade(answer, self.ref, ignore_brackets=True).verdict, "correct")
+
+    def test_ignore_brackets_keeps_formula_structure(self):
+        for expected, actual in (
+            ("Ca(OH)2", "CaOH2"), ("Cu(NO3)2", "CuNO32"), ("Ca(OH)2", "Ca[OH)2"),
+            ("[Fe(CN)6]^3-", "Fe(CN)6^4-"), ("[{13C}O2]", "CO2"),
+            ("[CH3]OH", "HOCH3"), ("[CuSO4]·5H2O", "CuSO4·4H2O"),
+        ):
+            with self.subTest(actual=actual):
+                g = grade({"R": [{"f": actual}]}, [({}, {expected: 1})], ignore_brackets=True)
+                self.assertEqual(g.verdict, "wrong")
+
+    def test_ignore_brackets_alternatives_and_coefficients(self):
+        refs = [({"H2": 1}, {"H2": 1}), ({"Ag^+": 1, "NH3": 2}, {"[Ag(NH3)2]^+": 1})]
+        answer = {"L": [{"f": "Ag+"}, {"f": "[NH3]"}, {"f": "NH3"}], "R": [{"f": "Ag(NH3)2+"}]}
+        g = grade(answer, refs, ignore_brackets=True)
+        self.assertEqual((g.ref_index, g.verdict, g.score), (1, "correct", 1))
+        answer["L"].pop()
+        g = grade(answer, refs, ignore_brackets=True)
+        self.assertEqual((g.ref_index, g.verdict, g.score), (1, "partial", 0.5))
+        checks = answer_checks(answer, refs, ignore_brackets=True)
+        self.assertTrue(checks.substances)
+        self.assertFalse(checks.coefficients)
+        answer = {"R": [{"f": "H2O", "c": "2"}]}
+        refs = [({}, {"[H2O]": 1, "(H2O)": 1})]
+        self.assertEqual(grade(answer, refs, ignore_brackets=True).verdict, "correct")
+
+    def test_invalid_coefficient_in_repeated_substance(self):
+        for variant in ("H2O", "[H2O]"):
+            rows = [{"f": "H2O", "c": "2"}, {"f": variant, "c": "0"}]
+            for products in (rows, rows[::-1]):
+                answer = {"L": [{"f": "H2", "c": "2"}, {"f": "O2"}], "R": products}
+                g = grade(answer, self.ref, ignore_brackets=True)
+                self.assertEqual((g.verdict, g.score), ("partial", 0.5))
+                self.assertFalse(answer_checks(answer, self.ref, ignore_brackets=True).coefficients)
+
     def test_water(self):
         ref = [({"NaOH": 1, "HCl": 1}, {"NaCl": 1, "H2O": 1})]
         g = grade({"L": [{"f": "NaOH"}, {"f": "HCl"}, {"f": "H2O"}], "R": [{"f": "NaCl"}]}, ref)
