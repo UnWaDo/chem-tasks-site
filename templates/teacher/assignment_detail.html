@@ -16,7 +16,8 @@
     вода — {{ assignment.hide_water|yesno:"скрыта,как обычно" }}</div>
   <div>При автопроверке скобки в формулах по умолчанию {{ assignment.ignore_brackets|yesno:"не учитываются,учитываются" }}.</div>
   <div><b>Результаты:</b> {{ assignment.get_results_mode_display }}{% if assignment.results_mode == "date" %} ({{ assignment.results_date|date:"d.m.Y H:i" }}){% endif %}{% if assignment.show_correct_answers %}, с правильными ответами{% endif %}</div>
-  <div><b>Сдано работ:</b> <a href="{% url 'assignment_results' assignment.pk %}">{{ n_sub }}</a></div>
+  <div><b>Сдано работ:</b> <a href="{% url 'assignment_results' assignment.pk %}">{{ n_sub }}</a>
+    {% if n_sub %} · <a href="{% url 'assignment_errors' assignment.pk %}">Все ошибки</a>{% endif %}</div>
 </div>
 
 <div class="actions">

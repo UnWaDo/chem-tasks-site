@@ -6,6 +6,7 @@
 <p class="crumbs"><a href="{% url 'assignment_list' %}">Задания</a> / <a href="{% url 'assignment_detail' assignment.pk %}">{{ assignment.title }}</a> /</p>
 <h1>Результаты</h1>
 <div class="actions">
+  <a class="btn" href="{% url 'assignment_errors' assignment.pk %}">Все ошибки ({{ n_errors }})</a>
   <form method="post" action="{% url 'assignment_regrade' assignment.pk %}" class="inline">{% csrf_token %}
     <button class="btn" title="Проверить заново все сданные работы по текущим реакциям и допустимым вариантам">Перепроверить работы</button></form>
   {% if assignment.results_mode == "manual" %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load chem_tags %}
+{% block title %}Все ошибки · {{ assignment.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'assignment_detail' assignment.pk %}">{{ assignment.title }}</a> /
+  <a href="{% url 'assignment_results' assignment.pk %}">Результаты</a> /</p>
+<h1>Все ошибки <span class="muted">({{ n_errors }})</span></h1>
+
+{% if not n_submitted %}
+  <div class="card">Пока нет сданных работ.</div>
+{% elif not n_errors %}
+  <div class="msg success">В сданных работах нет ошибок.</div>
+{% else %}
+<p class="muted">Сдано работ — {{ n_submitted }}. Учтены ручные оценки. Нажмите на имя, чтобы открыть ответ в работе.</p>
+<form method="get" class="filters error-filters">
+  <label>Реакция
+    <select name="item">
+      <option value="">Все реакции</option>
+      {% for section in sections %}
+        <option value="{{ section.item.pk }}"{% if selected == section.item %} selected{% endif %}>№ {{ section.n }} · ошибок {{ section.count }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Ответы
+    <select name="verdict">
+      <option value="">Все с ошибками</option>
+      {% for value, label in kinds.items %}
+        <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn primary">Показать</button>
+  {% if selected or kind %}<a class="btn" href="{% url 'assignment_errors' assignment.pk %}">Сбросить</a>{% endif %}
+</form>
+{% if page.has_other_pages %}
+  <nav class="actions" aria-label="Страницы ошибок">
+    <span class="muted small">Ответы {{ page.start_index }}–{{ page.end_index }} из {{ page.paginator.count }}</span>
+    {% for number in page_numbers %}
+      {% if number == page.paginator.ELLIPSIS %}<span>…</span>
+      {% elif number == page.number %}<span class="btn small primary" aria-current="page">{{ number }}</span>
+      {% else %}<a class="btn small" href="{% querystring page=number %}">{{ number }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+{% elif selected or kind %}
+  <p class="muted small">Найдено ответов — {{ page.paginator.count }}.</p>
+{% endif %}
+
+{% regroup page by section as groups %}
+{% for group in groups %}
+{% with section=group.grouper item=group.grouper.item %}
+<section class="card item error-group" id="item-{{ item.pk }}">
+  <div class="item-head">
+    <h2>Реакция № {{ section.n }}</h2>
+    <span class="muted small">С ошибками — {{ section.count }} из {{ n_submitted }}</span>
+  </div>
+  <div class="preview"><span class="muted small">Эталон</span> {{ item.reaction.html }}
+    {% if item.alternatives.all %}<div class="small">Также принимаются
+      {% for r in item.alternatives.all %}{{ r.html }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+  </div>
+  {% for row in group.list %}
+  {% with a=row.answer st=row.sub.student.student %}
+  <div class="error-row verdict-{{ row.verdict }}">
+    <div>
+      <a href="{% url 'submission_detail' row.sub.pk %}?errors=1#item-{{ item.pk }}">{{ st.full_name|default:row.sub.student.username }}</a>
+      <span class="muted small">{{ st.group.name }}</span>
+      <div class="verdict small">{% if row.verdict == "partial" %}Частично верно{% elif row.verdict == "empty" %}Пропуск{% else %}✗ Неверно{% endif %} · {{ a.score|default:0|score }} б.</div>
+      {% if a.manual_score is not None %}<span class="tag">Оценка учителя</span>{% endif %}
+    </div>
+    <div>
+      {% if row.student_html %}
+        {{ row.student_html }}
+        {% if a.manual_score is None %}<div class="muted small">{{ a.feedback }}</div>{% endif %}
+        {% answer_badges a.data item %}
+      {% else %}<span class="muted">Нет ответа</span>{% endif %}
+      {% if a.manual_comment %}<div class="small">{{ a.manual_comment|linebreaksbr }}</div>{% endif %}
+    </div>
+  </div>
+  {% endwith %}
+  {% endfor %}
+</section>
+{% endwith %}
+{% empty %}
+  <div class="card">По выбранным условиям ошибок нет.</div>
+{% endfor %}
+{% if page.has_other_pages %}
+  <nav class="actions" aria-label="Соседние страницы">
+    {% if page.has_previous %}<a class="btn" href="{% querystring page=page.previous_page_number %}">← Назад</a>{% endif %}
+    <span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn" href="{% querystring page=page.next_page_number %}">Вперёд →</a>{% endif %}
+  </nav>
+{% endif %}
+{% endif %}
+{% endblock %}

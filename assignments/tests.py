@@ -406,6 +406,91 @@ class FlowTests(TestCase):
         self.assertEqual([r["n"] for r in page.context["rows"]], [1])
         self.assertEqual(page.context["sub"].score, 2)
 
+    def test_assignment_errors_scope_and_filters(self):
+        a = self.make_assignment(is_published=True)
+        first, second, third = a.items.all()
+        url = reverse("assignment_errors", args=[a.pk])
+        self.assertContains(self.client.get(url), "Пока нет сданных работ")
+        for client in (Client(), self.student_client()):
+            self.assertRedirects(client.get(url), reverse("login") + "?next=" + url, fetch_redirect_response=False)
+
+        one, two, three = self.group.students.order_by("pk")
+        s1, s2 = [Submission.objects.create(assignment=a, student_id=st.user_id, status=Submission.SUBMITTED)
+                  for st in (one, two)]
+        two.group = StudentGroup.objects.create(name="10Б")
+        two.save()
+        draft = Submission.objects.create(assignment=a, student_id=three.user_id)
+        other = Assignment.objects.create(title="Другое задание")
+        other_item = AssignmentItem.objects.create(assignment=other, reaction=first.reaction)
+        other_sub = Submission.objects.create(assignment=other, student_id=one.user_id, status=Submission.SUBMITTED)
+        Answer.objects.create(submission=other_sub, item=other_item, verdict="wrong", feedback="Чужая работа")
+        Answer.objects.create(submission=draft, item=first, verdict="wrong", feedback="Черновик")
+
+        Answer.objects.create(submission=s1, item=first, verdict="correct", auto_score=1)
+        Answer.objects.create(submission=s2, item=first, verdict="wrong", manual_score=1)
+        Answer.objects.create(submission=s1, item=second, verdict="wrong", feedback="Проверьте формулу",
+                              data={"L": [{"f": "Cu"}], "R": [{"f": "<script>", "c": "<b>"}]})
+        Answer.objects.create(submission=s2, item=second, verdict="correct", auto_score=1,
+                              manual_score=0, manual_comment="Уточните условия")
+        Answer.objects.create(submission=s1, item=third, verdict="partial", auto_score=0.5,
+                              data={"L": [{"f": "NaOH"}, {"f": "HCl"}],
+                                    "R": [{"f": "NaCl", "c": "2"}, {"f": "H2O"}]})
+        # У второй работы нет записи для третьей реакции — это тоже пропуск.
+        results = self.client.get(reverse("assignment_results", args=[a.pk]))
+        self.assertContains(results, f'href="{url}"')
+        self.assertContains(results, "Все ошибки (4)")
+        page = self.client.get(url)
+        self.assertEqual(page.context["n_submitted"], 2)
+        self.assertEqual(page.context["n_errors"], 4)
+        self.assertEqual([(r["section"]["n"], r["sub"].pk, r["verdict"]) for r in page.context["page"]],
+                         [(2, s1.pk, "wrong"), (2, s2.pk, "wrong"), (3, s1.pk, "partial"), (3, s2.pk, "empty")])
+        self.assertContains(page, f'{reverse("submission_detail", args=[s2.pk])}?errors=1#item-{second.pk}')
+        self.assertContains(page, "Реакция № 2", count=1)
+        self.assertContains(page, "Оценка учителя", count=1)
+        for label in (one.full_name, two.full_name, "10Б", "Проверьте формулу", "Уточните условия",
+                      "Нет ответа", "&lt;script&gt;", "&lt;b&gt;", "Коэффициенты — ошибка"):
+            self.assertContains(page, label)
+        for label in (three.full_name, "Реакция № 1", "Чужая работа", "<script>", "Черновик"):
+            self.assertNotContains(page, label)
+        filtered = self.client.get(url, {"item": third.pk, "verdict": "partial"})
+        self.assertContains(filtered, one.full_name)
+        self.assertNotContains(filtered, two.full_name)
+        self.assertNotContains(filtered, "Реакция № 2")
+        self.assertContains(self.client.get(url, {"item": second.pk, "verdict": "empty"}),
+                            "По выбранным условиям ошибок нет")
+
+    def test_assignment_errors_after_manual_grading_and_return(self):
+        a = self.make_assignment(is_published=True)
+        url = reverse("assignment_errors", args=[a.pk])
+        self.student_client().post(reverse("student_assignment", args=[a.pk]), {"action": "submit"})
+        sub = Submission.objects.get()
+        self.assertEqual(self.client.get(url, {"verdict": "empty"}).context["n_errors"], 3)
+        detail = reverse("submission_detail", args=[sub.pk])
+        for answer in sub.answers.all():
+            self.client.post(detail, {"action": "score", "answer": answer.pk, "manual_score": "1"})
+        self.assertContains(self.client.get(url), "В сданных работах нет ошибок")
+        self.client.post(detail, {"action": "reset"})
+        self.assertContains(self.client.get(url), "Пока нет сданных работ")
+
+    def test_assignment_errors_pagination(self):
+        self.import_text("2H2 + O2 = 2H2O")
+        a = Assignment.objects.create(title="Вода")
+        item = AssignmentItem.objects.create(assignment=a, reaction=Reaction.objects.get())
+        users = User.objects.bulk_create([User(username=f"test-{n}") for n in range(51)])
+        subs = Submission.objects.bulk_create([
+            Submission(assignment=a, student=user, status=Submission.SUBMITTED) for user in users])
+        Answer.objects.bulk_create([Answer(submission=sub, item=item, verdict="wrong", data={"R": [{"f": "H2"}]})
+                                    for sub in subs])
+        url = reverse("assignment_errors", args=[a.pk])
+        filters = {"item": item.pk, "verdict": "wrong"}
+        page = self.client.get(url, filters)
+        self.assertContains(page, f'?item={item.pk}&amp;verdict=wrong&amp;page=2')
+        self.assertContains(page, "test-0<")
+        self.assertNotContains(page, "test-50<")
+        last = self.client.get(url, {**filters, "page": 2})
+        self.assertContains(last, "test-50<")
+        self.assertEqual(len(last.context["page"]), 1)
+
     def test_student_flow_grading_appeal_regrade(self):
         a = self.make_assignment(is_published=True, results_mode=Assignment.RESULTS_MANUAL)
         conc, dil, neut = list(a.items.all())

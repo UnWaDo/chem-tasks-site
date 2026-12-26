@@ -2,8 +2,9 @@ import csv
 
 from django import forms
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -354,8 +355,11 @@ def assignment_preview(request, pk):
 @teacher_required
 def assignment_results(request, pk):
     assignment = get_object_or_404(Assignment, pk=pk)
-    items = list(assignment.items.select_related("reaction"))
-    subs = {s.student_id: s for s in assignment.submissions.prefetch_related("answers")}
+    items = list(assignment.items.select_related("reaction").prefetch_related("reaction__components"))
+    scores = Answer.objects.only("item_id", "submission_id", "verdict", "auto_score", "manual_score").order_by()
+    submissions = (assignment.submissions.select_related("student__student__group")
+                   .prefetch_related(Prefetch("answers", queryset=scores)))
+    subs = {s.student_id: s for s in submissions}
     rows = []
     for st in group_students(assignment):
         sub = subs.pop(st.user_id, None)
@@ -382,12 +386,15 @@ def assignment_results(request, pk):
                           len(items), sub.percent if sub and sub.percent is not None else ""])
         return resp
 
+    n_errors = 0
     for row in rows:
         if row["sub"] and row["sub"].is_submitted:
             row["n_errors"] = sum(c["verdict"] != "correct" for c in row["cells"])
+            n_errors += row["n_errors"]
     n_open_appeals = Appeal.objects.filter(answer__submission__assignment=assignment, status=Appeal.OPEN).count()
     return render(request, "teacher/assignment_results.html", {
-        "assignment": assignment, "items": items, "rows": rows, "n_open_appeals": n_open_appeals})
+        "assignment": assignment, "items": items, "rows": rows, "n_errors": n_errors,
+        "n_open_appeals": n_open_appeals})
 
 
 def _cells(sub, items):
@@ -400,6 +407,55 @@ def _cells(sub, items):
         out.append({"score": a.score if a else None, "verdict": a.final_verdict if a else "",
                     "manual": a is not None and a.manual_score is not None})
     return out
+
+
+@teacher_required
+def assignment_errors(request, pk):
+    """Ошибки сданных работ в порядке реакций задания, затем по классу и ФИО."""
+    assignment = get_object_or_404(Assignment, pk=pk)
+    subs = list(assignment.submissions.filter(status=Submission.SUBMITTED)
+                .select_related("student__student__group")
+                .order_by("student__student__group__name", "student__student__full_name", "pk"))
+    items = list(_items_qs(assignment))
+    item_id = request.GET.get("item")
+    selected = next((it for it in items if str(it.pk) == item_id), None)
+    kinds = {"wrong": "Неверные", "partial": "Частично верные", "empty": "Пропуски"}
+    kind = request.GET.get("verdict", "")
+    if kind not in kinds:
+        kind = ""
+
+    # Тексты ответов и комментарии загружаем только для текущей страницы.
+    answers = Answer.objects.filter(submission__assignment=assignment, submission__status=Submission.SUBMITTED,
+                                    item__assignment=assignment).order_by()
+    scores = answers.only("item_id", "submission_id", "verdict", "manual_score")
+    grades = {(a.item_id, a.submission_id): (a.pk, a.final_verdict) for a in scores.iterator()}
+    sections, rows = [], []
+    for n, item in enumerate(items, 1):
+        section = {"n": n, "item": item, "count": 0}
+        for sub in subs:
+            answer_id, verdict = grades.get((item.pk, sub.pk), (None, "empty"))
+            if verdict == "correct":
+                continue
+            section["count"] += 1
+            if (selected and selected != item) or (kind and kind != verdict):
+                continue
+            rows.append({"section": section, "sub": sub, "answer_id": answer_id, "verdict": verdict})
+        if section["count"] or selected == item:
+            sections.append(section)
+
+    page = Paginator(rows, 50).get_page(request.GET.get("page"))
+    details = answers.in_bulk(row["answer_id"] for row in page if row["answer_id"])
+    for row in page:
+        answer = details.get(row["answer_id"])
+        row["answer"] = answer
+        if answer and answer.data and answer.verdict != "empty":
+            row["student_html"] = answer_html(answer.data, row["section"]["item"].reaction)
+    return render(request, "teacher/assignment_errors.html", {
+        "assignment": assignment, "sections": sections, "page": page,
+        "page_numbers": page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
+        "n_submitted": len(subs), "n_errors": sum(s["count"] for s in sections),
+        "selected": selected, "kind": kind, "kinds": kinds,
+    })
 
 
 # ------------------------------------------------------------------ работа ученика

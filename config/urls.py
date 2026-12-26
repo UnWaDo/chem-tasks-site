@@ -43,6 +43,7 @@ urlpatterns = [
     path("t/assignments/<int:pk>/publish/", tv.assignment_publish, name="assignment_publish"),
     path("t/assignments/<int:pk>/preview/", tv.assignment_preview, name="assignment_preview"),
     path("t/assignments/<int:pk>/results/", tv.assignment_results, name="assignment_results"),
+    path("t/assignments/<int:pk>/errors/", tv.assignment_errors, name="assignment_errors"),
     path("t/assignments/<int:pk>/regrade/", tv.assignment_regrade, name="assignment_regrade"),
     path("t/assignments/<int:pk>/release/", tv.assignment_release, name="assignment_release"),
     path("t/assignments/<int:pk>/copy/", tv.assignment_copy, name="assignment_copy"),
